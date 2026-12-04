@@ -8,6 +8,7 @@ import type { ExpoConfig } from 'expo/config';
 const config: ExpoConfig = {
   name: 'webcamo',
   slug: 'webcamo',
+  owner: 'personal-mohamedjsx',
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
@@ -58,6 +59,9 @@ const config: ExpoConfig = {
     'expo-secure-store',
   ],
   experiments: { typedRoutes: true },
+  extra: {
+    eas: { projectId: '4c31f62b-73ec-44a5-a1c4-e5b741ce6278' },
+  },
 };
 
 export default config;

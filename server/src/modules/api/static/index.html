@@ -384,7 +384,8 @@ async function virtualCameraStream() {
   if (!navigator.mediaDevices?.getUserMedia) return null;
   const wanted = (status?.video?.label || 'Mobile Webcam').toLowerCase();
   const match = (d) => d.kind === 'videoinput'
-    && (d.label.toLowerCase().includes(wanted) || /webcamo|mobile webcam/i.test(d.label));
+    // OBS Virtual Camera is the macOS route when the Webcamo extension isn't installed.
+    && (d.label.toLowerCase().includes(wanted) || /webcamo|mobile webcam|obs virtual camera/i.test(d.label));
   let devices = await navigator.mediaDevices.enumerateDevices();
   if (!devices.some((d) => d.label)) {
     // Labels appear only after a permission grant.

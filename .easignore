@@ -1,0 +1,22 @@
+# What EAS uploads for a build. Replaces .gitignore for EAS archives.
+# Only the Expo app and the shared package it imports are sent; native
+# projects are generated on EAS by `expo prebuild` from app.config.ts.
+/*
+!/mobile
+!/packages
+!/package.json
+!/package-lock.json
+!/tsconfig.base.json
+
+node_modules/
+.expo/
+**/dist/
+*.tsbuildinfo
+.env
+.env.local
+
+# No Pods, Xcode build output or generated native folders.
+/mobile/ios/
+/mobile/android/
+/mobile/crash.ips
+/mobile/expo-env.d.ts
