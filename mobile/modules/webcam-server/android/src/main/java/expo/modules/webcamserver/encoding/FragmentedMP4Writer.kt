@@ -167,7 +167,7 @@ class FragmentedMP4Writer {
       } catch (e: Exception) {
         if (!es.active) break
         // The codec is broken (not just stopped by us): report and exit; never spin.
-        Log.error("encoder drain failed: ${e.message}")
+        Log.error("encoder drain failed: $e\n${android.util.Log.getStackTraceString(e)}")
         es.active = false
         delegate?.onWriterFailed(this, e)
         break

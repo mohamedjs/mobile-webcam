@@ -27,7 +27,7 @@ object Mp4BoxBuilder {
   }
 
   fun buildAvcC(sps: ByteArray, pps: ByteArray): ByteArray {
-    val size = 7 + sps.size + pps.size
+    val size = 11 + sps.size + pps.size
     val buf = ByteBuffer.allocate(size)
     buf.put(0x01.toByte()) // configurationVersion
     buf.put(if (sps.size > 1) sps[1] else 0x42.toByte()) // AVCProfileIndication
@@ -86,7 +86,7 @@ object Mp4BoxBuilder {
     val ftyp = buildFtyp()
 
     // mvhd
-    val mvhdBuf = ByteBuffer.allocate(108)
+    val mvhdBuf = ByteBuffer.allocate(100)
     mvhdBuf.putInt(0) // version=0, flags=0
     mvhdBuf.putInt(0) // creation_time
     mvhdBuf.putInt(0) // modification_time
@@ -104,7 +104,7 @@ object Mp4BoxBuilder {
     val mvhd = buildBox("mvhd", mvhdBuf.array())
 
     // Video Track (trackId = 1)
-    val tkhdBuf = ByteBuffer.allocate(92)
+    val tkhdBuf = ByteBuffer.allocate(84)
     tkhdBuf.putInt(0x00000007) // version=0, flags=track_enabled | in_movie | in_preview
     tkhdBuf.putInt(0); tkhdBuf.putInt(0) // creation/mod
     tkhdBuf.putInt(1) // track_ID = 1
@@ -122,7 +122,7 @@ object Mp4BoxBuilder {
     val tkhd = buildBox("tkhd", tkhdBuf.array())
 
     // mdhd (90000Hz video clock)
-    val mdhdBuf = ByteBuffer.allocate(32)
+    val mdhdBuf = ByteBuffer.allocate(24)
     mdhdBuf.putInt(0)
     mdhdBuf.putInt(0); mdhdBuf.putInt(0)
     mdhdBuf.putInt(90000) // timescale
@@ -132,7 +132,7 @@ object Mp4BoxBuilder {
     val mdhd = buildBox("mdhd", mdhdBuf.array())
 
     // hdlr
-    val hdlrBuf = ByteBuffer.allocate(33)
+    val hdlrBuf = ByteBuffer.allocate(37)
     hdlrBuf.putInt(0)
     hdlrBuf.putInt(0) // pre-defined
     hdlrBuf.put("vide".toByteArray(StandardCharsets.ISO_8859_1))
@@ -201,7 +201,7 @@ object Mp4BoxBuilder {
     val trak = buildBox("trak", trakOut.toByteArray())
 
     // mvex -> trex (track 1)
-    val trexBuf = ByteBuffer.allocate(32)
+    val trexBuf = ByteBuffer.allocate(24)
     trexBuf.putInt(0) // version/flags
     trexBuf.putInt(1) // track_ID = 1
     trexBuf.putInt(1) // default_sample_description_index = 1
@@ -253,7 +253,7 @@ object Mp4BoxBuilder {
     // trun
     // flags: data-offset-present(0x01) | sample-duration-present(0x100) | sample-size-present(0x200) | sample-flags-present(0x400)
     val trunFlags = 0x00000701
-    val trunHeaderSize = 16
+    val trunHeaderSize = 12 // flags(4) + sample_count(4) + data_offset(4)
     val trunEntrySize = 12 // duration(4) + size(4) + flags(4)
     val trunSize = trunHeaderSize + samples.size * trunEntrySize
 
