@@ -7,36 +7,36 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0B4923DDE375F5F0B76388CB /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7268400337D8F25C950BB37A /* Cocoa.framework */; };
-		60E9DE1BCA733DFBE5496E0D /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2D35ECBBD62C77E9C25DF2A /* main.swift */; };
-		6BF997EA84C3588B8E0B3DD5 /* ExtensionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA683F1BD104360265BDA606 /* ExtensionManager.swift */; };
-		7387662DAAB0C7481F9C8A8F /* WebcamoProviderSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8EBC515E8F752598EB6E35 /* WebcamoProviderSource.swift */; };
-		76538305BA6B317130B03968 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F7B9EBD1857372AF0981AA2 /* ContentView.swift */; };
-		A9D9EDCE768A2A4F301799FE /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7268400337D8F25C950BB37A /* Cocoa.framework */; };
-		B055D0BCD00E0B95820C117A /* MJPEGReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E67AA4BAFF5B69B6D35BEC95 /* MJPEGReader.swift */; };
-		BC4CAE169FBEB84FE0BE881C /* WebcamoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72C6894C1284655B22F40D9A /* WebcamoApp.swift */; };
-		BD4AC44538495D3B8DFF987D /* WebcamoExtension.systemextension in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = BA54B0B0DC4939A0D34458D1 /* WebcamoExtension.systemextension */; };
-		E7F07AC4F0C0CED1826EDB9C /* WebcamoDeviceSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121EF3CF55A21A484E1A6049 /* WebcamoDeviceSource.swift */; };
+		13B4D224038D94C7BBC06A24 /* ExtensionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C9EEA2A0595DAB6C917722E /* ExtensionManager.swift */; };
+		4F434D6E9526D7C5BA7B14C5 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39EE2DE71C7762500CCCDA9D /* main.swift */; };
+		6143EDCA5CCC741EA97823D3 /* WebcamoExtension.systemextension in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = D0B83D7A96F38774CCCCD9F8 /* WebcamoExtension.systemextension */; };
+		91AA2CA788F677DC583B6AA1 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 618C8C06F8A1B4103C98D258 /* Cocoa.framework */; };
+		93A2E68D423F2A341668A73A /* WebcamoDeviceSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FE99B9E28112C5450688F4A /* WebcamoDeviceSource.swift */; };
+		93F45F4DA68EA3B9215C0A2F /* WebcamoProviderSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89767237A35B4BF9C69D9855 /* WebcamoProviderSource.swift */; };
+		A7AA0655C46C5172B2E8C92D /* WebcamoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1726C764325F6028335A012A /* WebcamoApp.swift */; };
+		C19123220EB70E5BFD1E704C /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 618C8C06F8A1B4103C98D258 /* Cocoa.framework */; };
+		C8419093DA88EB5812C8B2E7 /* MJPEGReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBC980B5B60195BD4F40857F /* MJPEGReader.swift */; };
+		F7B3F326DBDF9A531583BB0B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5741F91399B58E0789C325B5 /* ContentView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		2AEC03D3DEF5A190CCF00122 /* PBXContainerItemProxy */ = {
+		8BB1395BB3837C0C3BF89365 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 4B773E09A70518C7053EAEF5 /* Project object */;
+			containerPortal = 662247E35770E6ADC4F3098B /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = CAA5B4B488AC95E8436E03FB;
+			remoteGlobalIDString = 7AB14E9B9B6EEA7D1AAEEEBA;
 			remoteInfo = WebcamoExtension;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		3AEE0899B1B553DB52D6A7D0 /* Embed System Extensions */ = {
+		CDCB07E9C12743CEC121909E /* Embed System Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = Contents/Library/SystemExtensions;
 			dstSubfolderSpec = 1;
 			files = (
-				BD4AC44538495D3B8DFF987D /* WebcamoExtension.systemextension in Embed System Extensions */,
+				6143EDCA5CCC741EA97823D3 /* WebcamoExtension.systemextension in Embed System Extensions */,
 			);
 			name = "Embed System Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -44,125 +44,106 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		121EF3CF55A21A484E1A6049 /* WebcamoDeviceSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WebcamoDeviceSource.swift; sourceTree = "<group>"; };
-		1F7B9EBD1857372AF0981AA2 /* ContentView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		2E8EBC515E8F752598EB6E35 /* WebcamoProviderSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WebcamoProviderSource.swift; sourceTree = "<group>"; };
-		64BB8A57DBF7B1387FD9A5C1 /* Webcamo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Webcamo.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		7268400337D8F25C950BB37A /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
-		72C6894C1284655B22F40D9A /* WebcamoApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WebcamoApp.swift; sourceTree = "<group>"; };
-		BA54B0B0DC4939A0D34458D1 /* WebcamoExtension.systemextension */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; name = WebcamoExtension.systemextension; path = WebcamoExtension.systemextension; sourceTree = BUILT_PRODUCTS_DIR; };
-		DA683F1BD104360265BDA606 /* ExtensionManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExtensionManager.swift; sourceTree = "<group>"; };
-		E67AA4BAFF5B69B6D35BEC95 /* MJPEGReader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MJPEGReader.swift; sourceTree = "<group>"; };
-		F2D35ECBBD62C77E9C25DF2A /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		1726C764325F6028335A012A /* WebcamoApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WebcamoApp.swift; sourceTree = "<group>"; };
+		39EE2DE71C7762500CCCDA9D /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		5741F91399B58E0789C325B5 /* ContentView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		618C8C06F8A1B4103C98D258 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
+		6C9EEA2A0595DAB6C917722E /* ExtensionManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExtensionManager.swift; sourceTree = "<group>"; };
+		7FE99B9E28112C5450688F4A /* WebcamoDeviceSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WebcamoDeviceSource.swift; sourceTree = "<group>"; };
+		82A1B102AC4BCA5F07B502D4 /* Webcamo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Webcamo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		89767237A35B4BF9C69D9855 /* WebcamoProviderSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WebcamoProviderSource.swift; sourceTree = "<group>"; };
+		D0B83D7A96F38774CCCCD9F8 /* WebcamoExtension.systemextension */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; name = WebcamoExtension.systemextension; path = WebcamoExtension.systemextension; sourceTree = BUILT_PRODUCTS_DIR; };
+		FBC980B5B60195BD4F40857F /* MJPEGReader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MJPEGReader.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		AAE3F4E721CB6EDBF15F532C /* Frameworks */ = {
+		4CE01F88924CA20A6D2BAD4C /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A9D9EDCE768A2A4F301799FE /* Cocoa.framework in Frameworks */,
+				C19123220EB70E5BFD1E704C /* Cocoa.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		B616B20145CABB4C6D2A5025 /* Frameworks */ = {
+		B48F51A675EABB925948AB78 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0B4923DDE375F5F0B76388CB /* Cocoa.framework in Frameworks */,
+				91AA2CA788F677DC583B6AA1 /* Cocoa.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		35AF09DA604963710411EDDB /* Webcamo */ = {
+		01AF08297A3D2BC5ABE3E599 /* Webcamo */ = {
 			isa = PBXGroup;
 			children = (
-				72C6894C1284655B22F40D9A /* WebcamoApp.swift */,
-				1F7B9EBD1857372AF0981AA2 /* ContentView.swift */,
-				DA683F1BD104360265BDA606 /* ExtensionManager.swift */,
+				1726C764325F6028335A012A /* WebcamoApp.swift */,
+				5741F91399B58E0789C325B5 /* ContentView.swift */,
+				6C9EEA2A0595DAB6C917722E /* ExtensionManager.swift */,
 			);
 			name = Webcamo;
 			path = Webcamo;
 			sourceTree = "<group>";
 		};
-		40CEAAB92E3AAA9FE93BDE20 /* Products */ = {
+		072B33747CFF35BED4DADE22 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				64BB8A57DBF7B1387FD9A5C1 /* Webcamo.app */,
-				BA54B0B0DC4939A0D34458D1 /* WebcamoExtension.systemextension */,
+				A02425CEF45A5ADE9B2F44F2 /* OS X */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		7A251103C249AD36A2F1D608 = {
+			isa = PBXGroup;
+			children = (
+				8267BE75CED0E86AC18D3272 /* Products */,
+				072B33747CFF35BED4DADE22 /* Frameworks */,
+				01AF08297A3D2BC5ABE3E599 /* Webcamo */,
+				9143B3A31CC410AA9E52C03E /* WebcamoExtension */,
+			);
+			sourceTree = "<group>";
+		};
+		8267BE75CED0E86AC18D3272 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				82A1B102AC4BCA5F07B502D4 /* Webcamo.app */,
+				D0B83D7A96F38774CCCCD9F8 /* WebcamoExtension.systemextension */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		694F1338C2A7D91D4C9F3908 /* OS X */ = {
+		9143B3A31CC410AA9E52C03E /* WebcamoExtension */ = {
 			isa = PBXGroup;
 			children = (
-				7268400337D8F25C950BB37A /* Cocoa.framework */,
-			);
-			name = "OS X";
-			sourceTree = "<group>";
-		};
-		C619095671FF0C63BBD97A6B = {
-			isa = PBXGroup;
-			children = (
-				40CEAAB92E3AAA9FE93BDE20 /* Products */,
-				DB555231C2EA0DE750C79FF7 /* Frameworks */,
-				35AF09DA604963710411EDDB /* Webcamo */,
-				C6956E351A2C61E5DDE1620E /* WebcamoExtension */,
-			);
-			sourceTree = "<group>";
-		};
-		C6956E351A2C61E5DDE1620E /* WebcamoExtension */ = {
-			isa = PBXGroup;
-			children = (
-				F2D35ECBBD62C77E9C25DF2A /* main.swift */,
-				2E8EBC515E8F752598EB6E35 /* WebcamoProviderSource.swift */,
-				121EF3CF55A21A484E1A6049 /* WebcamoDeviceSource.swift */,
-				E67AA4BAFF5B69B6D35BEC95 /* MJPEGReader.swift */,
+				39EE2DE71C7762500CCCDA9D /* main.swift */,
+				89767237A35B4BF9C69D9855 /* WebcamoProviderSource.swift */,
+				7FE99B9E28112C5450688F4A /* WebcamoDeviceSource.swift */,
+				FBC980B5B60195BD4F40857F /* MJPEGReader.swift */,
 			);
 			name = WebcamoExtension;
 			path = WebcamoExtension;
 			sourceTree = "<group>";
 		};
-		DB555231C2EA0DE750C79FF7 /* Frameworks */ = {
+		A02425CEF45A5ADE9B2F44F2 /* OS X */ = {
 			isa = PBXGroup;
 			children = (
-				694F1338C2A7D91D4C9F3908 /* OS X */,
+				618C8C06F8A1B4103C98D258 /* Cocoa.framework */,
 			);
-			name = Frameworks;
+			name = "OS X";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		19A2B48D7D95FC24915AE990 /* Webcamo */ = {
+		7AB14E9B9B6EEA7D1AAEEEBA /* WebcamoExtension */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 04C56925EB1F5E9656DF0E69 /* Build configuration list for PBXNativeTarget "Webcamo" */;
+			buildConfigurationList = 408C5EF7DF7A7FACCBCA2D7B /* Build configuration list for PBXNativeTarget "WebcamoExtension" */;
 			buildPhases = (
-				969E8D2525AA6CFAECBC5659 /* Sources */,
-				B616B20145CABB4C6D2A5025 /* Frameworks */,
-				AE9362057E901F1926CDB5D1 /* Resources */,
-				3AEE0899B1B553DB52D6A7D0 /* Embed System Extensions */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				6B5AF3CBC2442EF013D6649E /* PBXTargetDependency */,
-			);
-			name = Webcamo;
-			productName = Webcamo;
-			productReference = 64BB8A57DBF7B1387FD9A5C1 /* Webcamo.app */;
-			productType = "com.apple.product-type.application";
-		};
-		CAA5B4B488AC95E8436E03FB /* WebcamoExtension */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 00DDF5EF8D5CC06B67378B9B /* Build configuration list for PBXNativeTarget "WebcamoExtension" */;
-			buildPhases = (
-				A45B48649805280349471328 /* Sources */,
-				AAE3F4E721CB6EDBF15F532C /* Frameworks */,
-				78FB70999141027A6808E913 /* Resources */,
+				071281C75F22B405575EF059 /* Sources */,
+				4CE01F88924CA20A6D2BAD4C /* Frameworks */,
+				AD7E319459965544D78C7FA5 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -170,19 +151,38 @@
 			);
 			name = WebcamoExtension;
 			productName = WebcamoExtension;
-			productReference = BA54B0B0DC4939A0D34458D1 /* WebcamoExtension.systemextension */;
+			productReference = D0B83D7A96F38774CCCCD9F8 /* WebcamoExtension.systemextension */;
 			productType = "com.apple.product-type.system-extension";
+		};
+		A0338DB42B2ED2AF0BA2F867 /* Webcamo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 08FF09C9092AB2EB32B4D8E2 /* Build configuration list for PBXNativeTarget "Webcamo" */;
+			buildPhases = (
+				6797F450BA64915060159F20 /* Sources */,
+				B48F51A675EABB925948AB78 /* Frameworks */,
+				E005DDC8CDE543DC4219248D /* Resources */,
+				CDCB07E9C12743CEC121909E /* Embed System Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				45E4FCF31D5FF9B23E974884 /* PBXTargetDependency */,
+			);
+			name = Webcamo;
+			productName = Webcamo;
+			productReference = 82A1B102AC4BCA5F07B502D4 /* Webcamo.app */;
+			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		4B773E09A70518C7053EAEF5 /* Project object */ = {
+		662247E35770E6ADC4F3098B /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 			};
-			buildConfigurationList = 24572227D99B77223B6B199A /* Build configuration list for PBXProject "Webcamo" */;
+			buildConfigurationList = 6401EA38949D6D0506E25914 /* Build configuration list for PBXProject "Webcamo" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -190,28 +190,28 @@
 				en,
 				Base,
 			);
-			mainGroup = C619095671FF0C63BBD97A6B;
+			mainGroup = 7A251103C249AD36A2F1D608;
 			minimizedProjectReferenceProxies = 0;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = 40CEAAB92E3AAA9FE93BDE20 /* Products */;
+			productRefGroup = 8267BE75CED0E86AC18D3272 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				19A2B48D7D95FC24915AE990 /* Webcamo */,
-				CAA5B4B488AC95E8436E03FB /* WebcamoExtension */,
+				A0338DB42B2ED2AF0BA2F867 /* Webcamo */,
+				7AB14E9B9B6EEA7D1AAEEEBA /* WebcamoExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		78FB70999141027A6808E913 /* Resources */ = {
+		AD7E319459965544D78C7FA5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		AE9362057E901F1926CDB5D1 /* Resources */ = {
+		E005DDC8CDE543DC4219248D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -221,40 +221,40 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		969E8D2525AA6CFAECBC5659 /* Sources */ = {
+		071281C75F22B405575EF059 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BC4CAE169FBEB84FE0BE881C /* WebcamoApp.swift in Sources */,
-				76538305BA6B317130B03968 /* ContentView.swift in Sources */,
-				6BF997EA84C3588B8E0B3DD5 /* ExtensionManager.swift in Sources */,
+				4F434D6E9526D7C5BA7B14C5 /* main.swift in Sources */,
+				93F45F4DA68EA3B9215C0A2F /* WebcamoProviderSource.swift in Sources */,
+				93A2E68D423F2A341668A73A /* WebcamoDeviceSource.swift in Sources */,
+				C8419093DA88EB5812C8B2E7 /* MJPEGReader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A45B48649805280349471328 /* Sources */ = {
+		6797F450BA64915060159F20 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				60E9DE1BCA733DFBE5496E0D /* main.swift in Sources */,
-				7387662DAAB0C7481F9C8A8F /* WebcamoProviderSource.swift in Sources */,
-				E7F07AC4F0C0CED1826EDB9C /* WebcamoDeviceSource.swift in Sources */,
-				B055D0BCD00E0B95820C117A /* MJPEGReader.swift in Sources */,
+				A7AA0655C46C5172B2E8C92D /* WebcamoApp.swift in Sources */,
+				F7B3F326DBDF9A531583BB0B /* ContentView.swift in Sources */,
+				13B4D224038D94C7BBC06A24 /* ExtensionManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		6B5AF3CBC2442EF013D6649E /* PBXTargetDependency */ = {
+		45E4FCF31D5FF9B23E974884 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = WebcamoExtension;
-			target = CAA5B4B488AC95E8436E03FB /* WebcamoExtension */;
-			targetProxy = 2AEC03D3DEF5A190CCF00122 /* PBXContainerItemProxy */;
+			target = 7AB14E9B9B6EEA7D1AAEEEBA /* WebcamoExtension */;
+			targetProxy = 8BB1395BB3837C0C3BF89365 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		09EA475101D5A1F0F9D741DB /* Debug */ = {
+		488B2E974EDEB02B81C47E30 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -319,7 +319,7 @@
 			};
 			name = Debug;
 		};
-		3B0530A355462D73F4BB955E /* Release */ = {
+		5415454FAC2FA721237E6B77 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -344,7 +344,7 @@
 			};
 			name = Release;
 		};
-		54111E5A10AC527EE15C3BF4 /* Release */ = {
+		61A6AFF0808CF3E6A696FAC1 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -370,7 +370,32 @@
 			};
 			name = Release;
 		};
-		6D8EEF54B39CDB09CED47624 /* Debug */ = {
+		C4F92DF39E4BFDB1D7B19676 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Webcamo/Webcamo.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 575ZJY3Y9A;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Webcamo/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mobilewebcam.app.mac;
+				PRODUCT_NAME = Webcamo;
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C76254433400708BD2BDDAF1 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -396,32 +421,7 @@
 			};
 			name = Debug;
 		};
-		C005A720AD5A8191C4021C52 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = Webcamo/Webcamo.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				COMBINE_HIDPI_IMAGES = YES;
-				DEVELOPMENT_TEAM = 575ZJY3Y9A;
-				ENABLE_APP_SANDBOX = YES;
-				ENABLE_HARDENED_RUNTIME = YES;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Webcamo/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.mobilewebcam.app.mac;
-				PRODUCT_NAME = Webcamo;
-				SDKROOT = macosx;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-			};
-			name = Debug;
-		};
-		C56F09328AAB0A48A4E3EBAF /* Release */ = {
+		E3B5C009703E768D420DF8E6 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -483,34 +483,34 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		00DDF5EF8D5CC06B67378B9B /* Build configuration list for PBXNativeTarget "WebcamoExtension" */ = {
+		08FF09C9092AB2EB32B4D8E2 /* Build configuration list for PBXNativeTarget "Webcamo" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				54111E5A10AC527EE15C3BF4 /* Release */,
-				6D8EEF54B39CDB09CED47624 /* Debug */,
+				5415454FAC2FA721237E6B77 /* Release */,
+				C4F92DF39E4BFDB1D7B19676 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		04C56925EB1F5E9656DF0E69 /* Build configuration list for PBXNativeTarget "Webcamo" */ = {
+		408C5EF7DF7A7FACCBCA2D7B /* Build configuration list for PBXNativeTarget "WebcamoExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				3B0530A355462D73F4BB955E /* Release */,
-				C005A720AD5A8191C4021C52 /* Debug */,
+				61A6AFF0808CF3E6A696FAC1 /* Release */,
+				C76254433400708BD2BDDAF1 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		24572227D99B77223B6B199A /* Build configuration list for PBXProject "Webcamo" */ = {
+		6401EA38949D6D0506E25914 /* Build configuration list for PBXProject "Webcamo" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				09EA475101D5A1F0F9D741DB /* Debug */,
-				C56F09328AAB0A48A4E3EBAF /* Release */,
+				488B2E974EDEB02B81C47E30 /* Debug */,
+				E3B5C009703E768D420DF8E6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 4B773E09A70518C7053EAEF5 /* Project object */;
+	rootObject = 662247E35770E6ADC4F3098B /* Project object */;
 }
