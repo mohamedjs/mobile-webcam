@@ -5,16 +5,53 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
 <title>Webcamo</title>
 <style>
-  :root { color-scheme: light dark; --bg: #f6f7f9; --fg: #1d2330; --muted: #667085; --accent: #4f6bed; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #14171f; --fg: #e6e8ee; --muted: #98a2b3; } }
+  :root {
+    color-scheme: dark light;
+    --bg: #090A0D;
+    --fg: #F4F5F7;
+    --muted: #9CA3AF;
+    --accent: #F0A500;
+    --glass: rgba(22, 24, 30, 0.72);
+    --stroke: rgba(255, 255, 255, 0.10);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #EEF0F4;
+      --fg: #111318;
+      --muted: #525866;
+      --accent: #C48300;
+      --glass: rgba(255, 255, 255, 0.78);
+      --stroke: rgba(15, 17, 22, 0.10);
+    }
+  }
   html, body { height: 100%; margin: 0; }
-  body { display: grid; place-items: center; background: var(--bg); color: var(--fg);
-         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .box { text-align: center; }
-  img { width: 96px; height: 96px; border-radius: 22px; }
-  .spin { width: 22px; height: 22px; margin: 20px auto 8px; border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent);
-          border-top-color: var(--accent); border-radius: 50%; animation: s .8s linear infinite; }
-  p { color: var(--muted); margin: 0; }
+  body {
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .box {
+    text-align: center;
+    padding: 32px 40px;
+    border-radius: 20px;
+    background: var(--glass);
+    border: 1px solid var(--stroke);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+  img { width: 72px; height: 72px; border-radius: 18px; }
+  .spin {
+    width: 20px;
+    height: 20px;
+    margin: 18px auto 10px;
+    border: 2.5px solid color-mix(in srgb, var(--accent) 24%, transparent);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: s .75s linear infinite;
+  }
+  p { color: var(--muted); margin: 0; font-size: 13px; }
   @keyframes s { to { transform: rotate(360deg); } }
 </style>
 </head>

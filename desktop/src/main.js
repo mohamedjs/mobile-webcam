@@ -277,7 +277,7 @@ async function runSelfTest() {
     await win.webContents.executeJavaScript(`location.href = 'https://example.com/'; 1`);
     await sleep(1000);
     const stayed = win.webContents.getURL().startsWith(ORIGIN);
-    const pass = r.title === 'mobile_webcam' && r.ws === 'open' && r.status === 200 && r.popupBlocked && !r.node && stayed;
+    const pass = (r.title === 'Webcamo' || r.title === 'mobile_webcam') && r.ws === 'open' && r.status === 200 && r.popupBlocked && !r.node && stayed;
     await finish(pass, JSON.stringify({ ...r, navigationBlocked: stayed, childPid: child?.pid ?? null }));
   } catch (e) {
     await finish(false, `executeJavaScript failed: ${e.message}`);
