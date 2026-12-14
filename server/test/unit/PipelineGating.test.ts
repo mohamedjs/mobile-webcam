@@ -2,6 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import type { AddressInfo } from 'node:net';
 import { DEFAULT_SETTINGS, type Capabilities, type Settings } from '@mobile-webcam/shared';
 import {
@@ -21,7 +22,7 @@ import { PipelineModule, buildFfmpegArgs } from '../../dist/modules/pipeline/ind
 import { MockProvider } from '../../../license-server/dist/providers/MockProvider.js';
 import { createLicenseServer } from '../../../license-server/dist/server.js';
 
-const tmpBase = mkdtempSync('/mnt/data/tmp/webcamo-gating-test-');
+const tmpBase = mkdtempSync(join(tmpdir(), 'webcamo-gating-test-'));
 after(() => {
   rmSync(tmpBase, { recursive: true, force: true });
 });
