@@ -12,7 +12,6 @@ import type { AppConfig } from '../config/index.js';
 import type { DeviceControlModule } from '../device-control/index.js';
 import type { TunnelModule } from '../tunnel/index.js';
 import type { VideoDeviceModule } from '../video-device/index.js';
-import type { AudioDeviceModule } from '../audio-device/index.js';
 import { buildFfmpegArgs } from './domain/FfmpegArgs.js';
 import { FfmpegProcess } from './infrastructure/FfmpegProcess.js';
 import { PlaceholderFeed } from './infrastructure/PlaceholderFeed.js';
@@ -40,7 +39,6 @@ export class PipelineModule {
   readonly #tunnel: TunnelModule;
   readonly #control: DeviceControlModule;
   readonly #video: VideoDeviceModule;
-  readonly #audio: AudioDeviceModule;
   readonly #ffmpeg: FfmpegProcess;
   readonly #placeholder: PlaceholderFeed;
   readonly #streamProxy: StreamProxy;
@@ -67,7 +65,6 @@ export class PipelineModule {
     tunnel: TunnelModule;
     control: DeviceControlModule;
     video: VideoDeviceModule;
-    audio: AudioDeviceModule;
     /** Override the output platform (tests write to a null sink). */
     outputPlatform?: 'linux' | 'darwin' | 'win32';
   }) {
@@ -77,7 +74,6 @@ export class PipelineModule {
     this.#tunnel = deps.tunnel;
     this.#control = deps.control;
     this.#video = deps.video;
-    this.#audio = deps.audio;
     this.#outputPlatform = deps.outputPlatform;
     this.#ffmpeg = new FfmpegProcess({ log: this.#log });
     this.#placeholder = new PlaceholderFeed({ log: this.#log });
@@ -88,7 +84,6 @@ export class PipelineModule {
       this.#udid = e.udid;
       this.#deviceAttached = true;
       this.#readyErrorShown = false;
-      this.#phoneSendsNoAudio = false;
       void this.#onDeviceConnected();
     });
     this.#bus.on('device.disconnected', () => {
@@ -159,8 +154,6 @@ export class PipelineModule {
   }
 
   #deviceAttached = false;
-  /** Set when the phone's stream turned out to carry no audio track. */
-  #phoneSendsNoAudio = false;
   #readyErrorShown = false;
   #readyRetry: NodeJS.Timeout | null = null;
 
@@ -229,12 +222,6 @@ export class PipelineModule {
       settings.fps,
     );
 
-    // Audio only when the phone can actually send it (Android cannot yet).
-    const audioSupported = this.#control.capabilities?.audio.supported !== false;
-    const withAudio = settings.audio.enabled && audioSupported && this.profile === 'fmp4'
-      && !this.#phoneSendsNoAudio;
-    if (withAudio) await this.#audio.ensure();
-
     // Scale to what the device REALLY is, not what we asked for. A mismatch
     // does not error — it shears the picture. docs/08 §7.2c.
     const outputSize = pinned ?? settings.resolution;
@@ -267,7 +254,6 @@ export class PipelineModule {
       targets: {
         videoDevice: this.#video.path,
         ...(this.#outputPlatform ? { platform: this.#outputPlatform } : {}),
-        ...(withAudio ? { audioSink: this.#audio.sinkName } : {}),
       },
     });
 
@@ -324,26 +310,6 @@ export class PipelineModule {
     if (generation !== this.#generation || this.#restarting) return;
     await this.#streamProxy.stop();
     this.#log.warn({ reason }, 'ffmpeg exited');
-
-    // The phone's stream has no audio track (e.g. microphone permission not
-    // granted yet). The audio output then has nothing to write and ffmpeg
-    // refuses to start at all. Carry on with video only instead of failing.
-    if (!this.#phoneSendsNoAudio && /does not contain any stream/i.test(reason)) {
-      this.#phoneSendsNoAudio = true;
-      this.#log.warn('the phone is sending no audio; streaming video only');
-      this.#bus.emit({
-        type: 'pipeline.error',
-        code: 'no_audio',
-        message: 'The phone is sending video without sound. To use its microphone, allow '
-          + 'Microphone for Webcamo in the phone\'s Settings, then restart the app.',
-        fatal: false,
-      });
-      if (this.#state === 'STREAMING') {
-        this.#transition('READY');
-        await this.start().catch((e) => this.#log.error({ err: e }, 'restart without audio failed'));
-      }
-      return;
-    }
     if (this.#state !== 'STREAMING') return;
     this.#transition('READY');
 

@@ -1,8 +1,8 @@
 [Unit]
 Description=Webcamo background daemon
 Documentation=https://github.com/mohamedjs/mobile-webcam
-# Wait for the audio and graphical session so PipeWire and display are ready
-After=graphical-session.target pipewire.service
+# Wait for the graphical session so display is ready
+After=graphical-session.target
 PartOf=graphical-session.target
 
 [Service]

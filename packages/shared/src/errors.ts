@@ -11,7 +11,6 @@ export const ERROR_CODES = [
   'encoder_failed',
   'server_bind_failed',
   'video_device_unavailable',
-  'audio_sink_unavailable',
   'ffmpeg_failed',
   'internal',
 ] as const;

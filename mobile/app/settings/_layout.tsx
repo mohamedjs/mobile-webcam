@@ -12,7 +12,6 @@ export default function SettingsLayout() {
     >
       <Stack.Screen name="video" options={{ title: 'Video' }} />
       <Stack.Screen name="cinematic" options={{ title: 'Cinematic' }} />
-      <Stack.Screen name="audio" options={{ title: 'Audio' }} />
       <Stack.Screen name="advanced" options={{ title: 'Advanced' }} />
     </Stack>
   );

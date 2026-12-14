@@ -36,7 +36,7 @@ five with an app built on top of it.
 
 - [ ] `npm run typecheck` and `npm run lint` pass across all workspaces.
 - [ ] `doctor.sh` correctly reports the current machine's state.
-- [ ] `setup-linux.sh` creates `/dev/video9` and the null sink idempotently.
+- [ ] `setup-linux.sh` creates `/dev/video9` idempotently.
 
 ---
 
@@ -55,7 +55,7 @@ The largest and riskiest phase. Almost entirely Swift.
 **Exit criteria**
 
 - [ ] `curl http://127.0.0.1:8080/health` through the tunnel returns valid JSON.
-- [ ] `GET /stream.mp4` piped to `ffplay` plays with audio.
+- [ ] `GET /stream.mp4` piped to `ffplay` plays video cleanly.
 - [ ] 1080p30 for 10 minutes with no memory growth.
 - [ ] A slow consumer causes dropped segments, not unbounded memory.
 
@@ -63,7 +63,7 @@ The largest and riskiest phase. Almost entirely Swift.
 
 ## Phase 3 — Desktop pipeline · ~1 week
 
-- `discovery`, `tunnel`, `device-control`, `video-device`, `audio-device`, `pipeline`.
+- `discovery`, `tunnel`, `device-control`, `video-device`, `pipeline`.
 - `FfmpegArgs` with full unit coverage.
 - The state machine including reconnect and placeholder feed.
 - Local API on 47800 with WebSocket.
@@ -73,7 +73,6 @@ The largest and riskiest phase. Almost entirely Swift.
 - [ ] Plug in phone + open app → `/dev/video9` live with no manual step.
 - [ ] Unplug/replug recovers automatically.
 - [ ] The virtual camera survives an ffmpeg restart without consumers noticing.
-- [ ] Mic reaches `mobile_webcam_mic` with drift under 100 ms over 30 minutes.
 - [ ] Verified working in OBS, Google Meet, and Zoom.
 
 ---

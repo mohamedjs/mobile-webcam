@@ -321,8 +321,7 @@ if (!app.requestSingleInstanceLock()) {
     log(`Webcamo desktop ${app.getVersion()} (electron ${process.versions.electron}); log: ${logPath}`);
 
     // The only browser permission the dashboard gets: video capture, so its
-    // preview can show the virtual camera. Never the microphone, never other
-    // origins, never anything else.
+    // preview can show the virtual camera. Deny all other media types and origins.
     const isDashboard = (url) => { try { return new URL(url).origin === ORIGIN; } catch { return false; } };
     session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
       const videoOnly = perm === 'media'

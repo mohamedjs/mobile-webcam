@@ -34,7 +34,7 @@ export class FfmpegProcess {
   /**
    * One-shot: no internal restarts. The pipeline state machine decides whether
    * to respawn, because only it can also restart the OUTPUT side (re-pin V4L2
-   * caps, re-establish the audio target). docs/04 §5.1.
+   * caps). docs/04 §5.1.
    */
   start(args: string[], onExit: (reason: string) => void): void {
     if (this.#proc) return;

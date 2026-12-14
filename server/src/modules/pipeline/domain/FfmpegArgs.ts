@@ -2,8 +2,6 @@ import { V4L2_PIXEL_FORMAT, type Settings, type StreamProfile } from '@mobile-we
 
 export interface FfmpegTargets {
   videoDevice: string;
-  /** Omit for video-only (mic disabled, or the MJPEG profile). */
-  audioSink?: string;
   platform?: 'linux' | 'darwin' | 'win32';
 }
 
@@ -63,8 +61,8 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   const path = profile === 'mjpeg' ? '/stream.mjpeg' : '/stream.mp4';
   args.push('-i', `${baseUrl}${path}`);
 
-  // --- video ---
-  args.push('-map', '0:v:0');
+  // --- video (camera-only, no audio) ---
+  args.push('-map', '0:v:0', '-an');
   // ALWAYS scale to the configured size, for every profile.
   //
   // The V4L2 device's caps are pinned to settings.resolution. If ffmpeg emits a
@@ -95,21 +93,8 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   const platform = targets.platform ?? (process.platform as 'linux' | 'darwin' | 'win32');
   if (platform === 'linux' || (!targets.platform && targets.videoDevice.startsWith('/dev/video'))) {
     args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'v4l2', targets.videoDevice);
-    // --- audio ---
-    if (targets.audioSink) {
-      args.push('-map', '0:a:0?', '-f', 'pulse', '-device', targets.audioSink, 'mobile_webcam');
-    }
-  } else if (platform === 'darwin') {
-    args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'null', '-');
-    if (targets.audioSink) {
-      args.push('-map', '0:a:0?', '-f', 'audiotoolbox', targets.audioSink);
-    }
   } else {
-    // win32
     args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'null', '-');
-    if (targets.audioSink) {
-      args.push('-map', '0:a:0?', '-f', 'dshow', `audio=${targets.audioSink}`);
-    }
   }
 
   return args;

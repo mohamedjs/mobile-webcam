@@ -1,8 +1,7 @@
 # mobile_webcam
 
-Turn an iPhone into a 1080p USB webcam and microphone on Linux, with on-device
-resolution control, Cinematic (shallow depth-of-field) video, and lens selection.
-Output is consumable by OBS, Google Meet, Zoom, and any other V4L2 application.
+Turn an iPhone or Android phone into a 1080p/4K USB webcam on Linux, macOS, and Windows (camera-only), with live resolution control, portrait blur, and lens selection.
+Output is consumable by OBS, Google Meet, Zoom, and any other camera application.
 
 - **Mobile app** — Expo SDK 56 / React Native 0.85, with a custom native Swift module.
 - **Desktop service** — Node.js modular monolith running on the Linux host.
@@ -31,7 +30,7 @@ macOS (see below).
 ```bash
 npm install
 npm run build
-npm run setup:linux     # one-time: v4l2loopback + PipeWire sink (asks before each sudo)
+npm run setup:linux     # one-time: v4l2loopback virtual camera (asks before each sudo)
 npm run doctor          # verify the host
 cd server && npm start  # control UI at http://127.0.0.1:47800
 ```
@@ -61,7 +60,7 @@ compiler diagnostics on the first pass — it has only been checked statically.
 | [03-mobile-structure.md](docs/03-mobile-structure.md) | Expo app file tree, feature modules |
 | [04-server-structure.md](docs/04-server-structure.md) | Node modular monolith, module boundaries |
 | [05-features.md](docs/05-features.md) | Feature specs with acceptance criteria |
-| [06-linux-integration.md](docs/06-linux-integration.md) | v4l2loopback, PipeWire, OBS, Meet |
+| [06-linux-integration.md](docs/06-linux-integration.md) | v4l2loopback, OBS, Meet |
 | [07-roadmap.md](docs/07-roadmap.md) | Phased delivery plan |
 | [08-running.md](docs/08-running.md) | **How to run it, and how to set up the iPhone app** |
 | [09-native-module.md](docs/09-native-module.md) | How the Swift module compiles and reaches JavaScript |

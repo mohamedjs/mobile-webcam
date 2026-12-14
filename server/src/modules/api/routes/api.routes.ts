@@ -4,7 +4,7 @@ import { AppError } from '../../../kernel/errors/AppError.js';
 import type { ApiDeps } from '../index.js';
 
 export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Promise<void> {
-  const { config, control, pipeline, telemetry, discovery, video, audio, tunnel } = deps;
+  const { config, control, pipeline, telemetry, discovery, video, tunnel } = deps;
 
   app.get('/api/status', async () => ({
     state: pipeline.state,
@@ -14,7 +14,6 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Pr
     device: discovery.device,
     tunnel: { open: tunnel.isOpen, baseUrl: tunnel.baseUrl },
     video: { path: video.path, label: await video.label(), exists: await video.exists() },
-    audio: { sink: audio.sinkName, monitor: audio.monitorSource },
     streamUrl: `${tunnel.baseUrl}/stream.mp4`,
   }));
 

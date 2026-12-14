@@ -3,7 +3,6 @@ package expo.modules.webcamserver.encoding
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.view.Surface
-import expo.modules.webcamserver.support.AudioSettings
 import expo.modules.webcamserver.support.Log
 import expo.modules.webcamserver.support.Telemetry
 import java.io.ByteArrayOutputStream
@@ -15,8 +14,7 @@ interface FragmentedMP4WriterDelegate {
 }
 
 /**
- * H.264 MediaCodec encoder -> fragmented MP4 (video only; audio is not
- * implemented on Android and any audio settings are ignored).
+ * H.264 MediaCodec encoder -> video-only fragmented MP4.
  *
  * Every start() creates a new [EncodeSession] with its own drain thread. A
  * drain loop only ever looks at its own session's `active` flag, so a loop
@@ -61,13 +59,11 @@ class FragmentedMP4Writer {
     var lastDuration90k = 0
   }
 
-  @Suppress("UNUSED_PARAMETER")
   fun start(
     width: Int,
     height: Int,
     fps: Int,
-    bitrate: Int,
-    audioSettings: AudioSettings? = null
+    bitrate: Int
   ): Surface {
     stop()
     var codec: MediaCodec? = null

@@ -7,8 +7,8 @@
 │  Expo app (React Native 0.85, UI + settings)           │
 │      │ JSI                                             │
 │  WebcamServerModule  (custom Expo Module, Swift)       │
-│      ├── AVCaptureSession   camera + mic               │
-│      ├── AVAssetWriter      H.264 + AAC → fMP4         │
+│      ├── AVCaptureSession   camera                     │
+│      ├── AVAssetWriter      H.264 → fMP4 (video-only)  │
 │      └── NWListener         HTTP server, port 8080     │
 └──────────────────────────┬─────────────────────────────┘
                            │  Lightning / USB-C cable
@@ -22,11 +22,9 @@
 │      ├── tunnel      own the iproxy lifecycle           │
 │      ├── control     proxy settings to/from the phone   │
 │      ├── pipeline    supervise ffmpeg                   │
-│      ├── audio       PipeWire null sink                 │
 │      └── telemetry   fps, bitrate, drops                │
 │      │                                                  │
-│  ffmpeg ──┬── /dev/video9   "Mobile Webcam"  (v4l2)     │
-│           └── mobile_webcam_mic  (PipeWire null sink)   │
+│  ffmpeg ───── /dev/video9   "Mobile Webcam"  (v4l2)     │
 │      │                                                  │
 │  OBS · Google Meet · Zoom · Chrome · Firefox            │
 └─────────────────────────────────────────────────────────┘
@@ -62,9 +60,7 @@ refused. The tunnel is real and one-directional.
 
 ## 3. Why fragmented MP4 over one connection
 
-Video and audio must arrive **muxed in a single stream**. Two separate endpoints
-(`/video` + `/audio`) drift out of sync within minutes because each connection has
-independent buffering and no shared timebase.
+Video frames arrive with monotonic hardware timestamps in a single streamable container.
 
 The chosen container is **fMP4 (fragmented MP4)**, produced on-device by
 `AVAssetWriter` with `outputFileTypeProfile = .mpeg4AppleHLS` and an
@@ -75,10 +71,10 @@ Why this and not the alternatives:
 
 | Option | Verdict |
 |---|---|
-| **fMP4 via AVAssetWriter delegate** | **Chosen.** Hardware encoded, A/V muxed with a shared timebase, streamable, ffmpeg reads it natively, no hand-rolled muxer. |
+| **fMP4 via AVAssetWriter delegate** | **Chosen.** Hardware encoded H.264, accurate timestamps, streamable, ffmpeg reads it natively, no hand-rolled muxer on iOS. |
 | MPEG-TS | Excellent for streaming, but iOS has no built-in TS muxer — would require writing one by hand. |
-| MJPEG | Video only, no audio, ~5× the bitrate, no hardware encode path. Kept **only** as a fallback profile. |
-| Raw H.264 Annex-B | No audio, no timestamps, sync must be reinvented. |
+| MJPEG | ~5× the bitrate, no hardware encode path. Kept **only** as a fallback profile. |
+| Raw H.264 Annex-B | No container timestamps or init segment framing. |
 | WebRTC | Needs a signalling path and works peer-to-peer over IP; wrong shape for a one-way USB tunnel. |
 
 **Fallback profile.** `/stream.mjpeg` must also be implemented. It is the
@@ -115,7 +111,7 @@ The phone serves plain HTTP/1.1 on **device port 8080**. All paths are relative 
 |---|---|---|---|
 | `GET` | `/health` | `200` JSON | Liveness + capability probe. Must answer in <100 ms. |
 | `GET` | `/capabilities` | `200` JSON | Device-specific: lenses, supported resolutions, Cinematic support. |
-| `GET` | `/stream.mp4` | `200` chunked | Primary. fMP4, H.264 + AAC. Never ends until the client disconnects. |
+| `GET` | `/stream.mp4` | `200` chunked | Primary. fMP4, H.264 video-only. Never ends until the client disconnects. |
 | `GET` | `/stream.mjpeg` | `200` chunked | Fallback. `multipart/x-mixed-replace`, video only. |
 | `GET` | `/settings` | `200` JSON | Current settings. |
 | `PATCH` | `/settings` | `200` JSON | Partial update. Returns the full effective settings. |
@@ -187,8 +183,7 @@ because it varies per model.
   "hdr": true,
   "exposure": { "mode": "auto", "bias": 0.0, "locked": false },
   "focus":    { "mode": "auto", "locked": false },
-  "whiteBalance": { "mode": "auto", "locked": false },
-  "audio": { "enabled": true, "sampleRate": 48000, "channels": 1, "bitrate": 128000 }
+  "whiteBalance": { "mode": "auto", "locked": false }
 }
 ```
 
@@ -236,11 +231,11 @@ Desktop                          Tunnel            Phone
    │<────────────────── 200 {...} ──────────────────│
    │ PATCH /settings {1080p,30fps} ─┼───────────────>│
    │<────────────────── 200 {...} ──────────────────│
-   │ ensure /dev/video9 + null sink │                │
+   │ ensure /dev/video9             │                │
    │ spawn ffmpeg                   │                │
    │ GET /stream.mp4 ───────────────┼───────────────>│
    │<═══════ fMP4 chunks, continuous ═══════════════│
-   │ ffmpeg → /dev/video9 + mobile_webcam_mic        │
+   │ ffmpeg → /dev/video9                            │
 ```
 
 ### 6.2 Live setting change (no restart)
@@ -329,6 +324,6 @@ Mandatory requirements:
 - **Generate a token on first launch**, shown as a QR code / 6-digit code in the
   app. The desktop sends it as `Authorization: Bearer <token>`. Required for
   everything except `GET /health`.
-- Never log the token, and never write frames or audio to disk.
+- Never log the token, and never write frames to disk.
 - No analytics, no crash reporters that upload media, no third-party SDKs in the
   media path.

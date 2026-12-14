@@ -9,7 +9,7 @@ Documents: [`101-launch-plan.md`](./101-launch-plan.md) · [`102-glass-design-sy
 1. **Desktop Shell — Keep Electron cross-platform (`desktop/`) + keep the native Swift CMIO extension (`macos/WebcamoExtension`) embedded inside `Webcamo.app`.** No blocker exists to embedding a `.systemextension` in an Electron `.app`, avoiding a 4–6 week SwiftUI rewrite and keeping Mac/Windows/Linux on one UI codebase; retire the legacy Node-wrapper `packaging/` installers.
 2. **macOS Distribution — Direct signed & notarized DMG (outside Mac App Store).** Avoids App Sandbox conflicts with bundled USB/ffmpeg tools, keeps ~95% of the $30 one-time price, and allows one offline Ed25519 license key to cover 2–3 devices across Mac, Windows, and Linux.
 3. **"Everything Embedded" Virtual Cameras — Native per OS, zero OBS required.** macOS embeds `WebcamoExtension.systemextension` (upgraded to multi-res 720p/1080p/4K60 fed from daemon IPC); Windows ships a per-user Media Foundation Virtual Camera COM DLL (`MFCreateVirtualCamera`); Linux `.deb` bundles `v4l2loopback-dkms` + modprobe/udev `postinst` auto-setup (plus bundled `ffmpeg`, `adb`, and pure-TS `usbmuxd` client across all 3 OSes).
-4. **Virtual Mic Scope — Embedded on Linux (PipeWire today) & macOS (signed CoreAudio HAL `.driver` in Phase 4); Windows ships video-first in v1.0.** Windows virtual audio requires an EV-signed WHQL kernel driver (`WebcamoAudio.sys`), deferred to v1.1 (auto-detecting VB-Cable if present in v1.0).
+4. **Camera-Only Scope (No Audio/Virtual Mic).** Phone microphone capture and virtual microphone routing are removed completely across mobile, desktop, packaging, and site — Webcamo focuses 100% on video quality and reliability.
 5. **Glass Design Language & Pro Pipeline — Obsidian Liquid Glass + single Optical Amber (`#F0A500`) accent; desktop-side LUTs, lighting, and crop.** All Pro image effects run on desktop for iOS/Android parity and cool phone thermals; Free tier stays 720p30 with zero watermark ever, with a 10-second live Pro preview leading cleanly into the `$30 One-Time` Upgrade Sheet; mobile apps stay 100% free with zero purchase UI or external links.
 
 ---
@@ -30,7 +30,7 @@ Frosted `40px`-blur modal comparing Free (`720p30`, zero watermark ever) against
 
 ### 04 — Settings & Host Diagnostics Sheet
 ![Desktop Settings and Diagnostics](screenshots/desktop/04-settings.png)
-Live `/api/config` and `/api/status` settings modal displaying USB/Wi-Fi transport, pairing token, real Linux virtual camera (`/dev/video9`) and PipeWire virtual mic status, daemon switches, and license tier.
+Live `/api/config` and `/api/status` settings modal displaying USB/Wi-Fi transport, pairing token, real Linux virtual camera (`/dev/video9`) status, daemon switches, and license tier.
 
 ---
 
@@ -49,7 +49,7 @@ iPhone 16 Pro home screen with USB/Wi-Fi switcher, paired MacBook Pro status, QR
 
 ### iOS 02 — Live Camera View
 ![iOS Live Camera](mockups/mobile/ios-02-live.png)
-Edge-to-edge live camera viewfinder with translucent Apple Liquid Glass HUD (`LIVE · USB · 1080p 60`), thermal/battery pill, amber `AF LOCK` reticle, right-edge SF Symbol tools, `0.5× / 1× / 3×` lens switcher, and mic meter.
+Edge-to-edge live camera viewfinder with translucent Apple Liquid Glass HUD (`LIVE · USB · 1080p 60`), thermal/battery pill, amber `AF LOCK` reticle, right-edge SF Symbol tools, and `0.5× / 1× / 3×` lens switcher (camera-only in live build).
 
 ### iOS 03 — Settings
 ![iOS Settings](mockups/mobile/ios-03-settings.png)

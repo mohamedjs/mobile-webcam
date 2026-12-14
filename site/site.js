@@ -56,7 +56,7 @@ const T = {
     "dl.linux.req": "أوبونتو وديبيان وفيدورا وآرش (64 بت)",
     "dl.linux.deb": "نزّل حزمة .deb",
     "dl.linux.tar": "أرشيف عام (.tar.gz)",
-    "dl.linux.note": "بيعمل الكاميرا الافتراضية ‎/dev/video9 (v4l2loopback) ومايك على PipeWire.",
+    "dl.linux.note": "بيعمل الكاميرا الافتراضية ‎/dev/video9 (v4l2loopback) تلقائيًا.",
 
     "mobile.android.title": "أندرويد",
     "mobile.android.req": "أندرويد 8.0 أو أحدث",
@@ -95,8 +95,6 @@ const T = {
     "faq.3.a": "حوالي 0.3 لـ 0.4 ثانية من الكاميرا لحد المكالمة، متقاس بآيفون حقيقي. 30 فريم كفاية جدًا لـ Meet وZoom، و60 أنعم لو بتسجّل.",
     "faq.4.q": "الموبايل هيسخن؟",
     "faq.4.a": "الموبايل بيستخدم الـ hardware encoder فالحمل قليل. ولو سخن جدًا، Webcamo بيقلل الجودة ويرجّعها لما يبرد.",
-    "faq.5.q": "أقدر أستخدم مايك الموبايل؟",
-    "faq.5.a": "على الآيفون أيوه: اسمح بالمايك لـ Webcamo، وهيظهر كمايك افتراضي على الكمبيوتر. الأندرويد بيبعت فيديو بس دلوقتي.",
     "faq.6.q": "بيشتغل مع أنهي برامج؟",
     "faq.6.a": "أي حاجة بتستخدم كاميرا: Google Meet وZoom وMicrosoft Teams وDiscord وOBS Studio والمتصفحات.",
 
@@ -156,7 +154,7 @@ const T = {
     "dl.linux.req": "Ubuntu, Debian, Fedora and Arch (64-bit)",
     "dl.linux.deb": "Download .deb package",
     "dl.linux.tar": "Universal tarball (.tar.gz)",
-    "dl.linux.note": "Creates the virtual camera /dev/video9 (v4l2loopback) and a PipeWire microphone.",
+    "dl.linux.note": "Creates the virtual camera /dev/video9 (v4l2loopback) automatically.",
 
     "mobile.android.title": "Android",
     "mobile.android.req": "Android 8.0 or later",
@@ -195,8 +193,6 @@ const T = {
     "faq.3.a": "About 0.3 to 0.4 seconds from the camera to your call, measured with a real iPhone. 30 fps is plenty for Meet and Zoom; 60 fps is smoother for recording.",
     "faq.4.q": "Will my phone get hot?",
     "faq.4.a": "The phone uses its hardware encoder, so the load stays low. If it does get very hot, Webcamo lowers the quality and restores it once the phone cools down.",
-    "faq.5.q": "Can I use the phone's microphone?",
-    "faq.5.a": "On iPhone, yes: allow the microphone for Webcamo and it appears as a virtual microphone on your computer. Android sends video only for now.",
     "faq.6.q": "Which apps does it work with?",
     "faq.6.a": "Anything that uses a camera: Google Meet, Zoom, Microsoft Teams, Discord, OBS Studio and browsers.",
 

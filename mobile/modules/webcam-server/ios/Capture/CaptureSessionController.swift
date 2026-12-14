@@ -18,16 +18,13 @@ final class CaptureSessionController: NSObject {
 
   let session = AVCaptureSession()
   private let videoQueue = DispatchQueue(label: "webcam.capture.video")
-  private let audioQueue = DispatchQueue(label: "webcam.capture.audio")
   private let configQueue = DispatchQueue(label: "webcam.capture.config")
 
   private var deviceInput: AVCaptureDeviceInput?
-  private var audioInput: AVCaptureDeviceInput?
   // NOTE: the members below are intentionally internal, not private.
   // CaptureSessionController+Delegates.swift extends this type from ANOTHER
   // file, and Swift's `private` (and `fileprivate`) never cross a file boundary.
   var videoOutput: AVCaptureVideoDataOutput?
-  private var audioOutput: AVCaptureAudioDataOutput?
   var depthOutput: AVCaptureDepthDataOutput?
   private var synchronizer: AVCaptureDataOutputSynchronizer?
 
@@ -142,7 +139,7 @@ final class CaptureSessionController: NSObject {
 
   private static func describeInterruption(_ raw: Int) -> String {
     switch raw {
-    case 1: return "another app is using audio"
+    case 1: return "interrupted by a system session"
     case 2: return "another app is using the camera"
     case 3: return "the app was backgrounded"
     case 4: return "multiple foreground apps"
@@ -203,7 +200,6 @@ final class CaptureSessionController: NSObject {
       "cinematic": cinematic,
       "stabilization": stabilization,
       "hdr": active?.activeFormat.isVideoHDRSupported ?? false,
-      "audio": ["sampleRates": [44100, 48000], "maxChannels": 2],
     ]
   }
 
@@ -287,21 +283,6 @@ final class CaptureSessionController: NSObject {
       }
     }
 
-    if settings.audio.enabled,
-       let mic = AVCaptureDevice.default(for: .audio) {
-      let micInput = try AVCaptureDeviceInput(device: mic)
-      if session.canAddInput(micInput) {
-        session.addInput(micInput)
-        audioInput = micInput
-      }
-      let audio = AVCaptureAudioDataOutput()
-      audio.setSampleBufferDelegate(self, queue: audioQueue)
-      if session.canAddOutput(audio) {
-        session.addOutput(audio)
-        audioOutput = audio
-      }
-    }
-
     // Tier 2 blur needs depth alongside video, time-aligned.
     if settings.blurFallback.enabled,
        CinematicController.tier(for: device) == .depth {
@@ -373,7 +354,6 @@ final class CaptureSessionController: NSObject {
       height: settings.resolution.height,
       fps: settings.fps,
       bitrate: settings.bitrate,
-      audio: settings.audio.enabled ? settings.audio : nil,
       transform: .identity)
   }
 

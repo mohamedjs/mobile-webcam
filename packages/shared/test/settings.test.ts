@@ -29,7 +29,6 @@ const caps: Capabilities = {
   },
   stabilization: ['off', 'standard'],
   hdr: true,
-  audio: { sampleRates: [44100, 48000], maxChannels: 2 },
 };
 
 test('defaults satisfy their own schema', () => {

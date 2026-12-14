@@ -43,45 +43,11 @@ object Mp4BoxBuilder {
     return buildBox("avcC", buf.array())
   }
 
-  fun buildEsds(audioSpecificConfig: ByteArray): ByteArray {
-    val out = ByteArrayOutputStream()
-    // ES_Descriptor tag 0x03
-    val esd = ByteArrayOutputStream()
-    esd.write(byteArrayOf(0x00, 0x01, 0x00)) // ES_ID=1, flags=0
-    // DecoderConfigDescriptor tag 0x04
-    val dcd = ByteArrayOutputStream()
-    dcd.write(byteArrayOf(0x40.toByte())) // objectTypeIndication = Audio ISO/IEC 14496-3 (AAC)
-    dcd.write(byteArrayOf(0x15.toByte())) // streamType = AudioStream
-    dcd.write(byteArrayOf(0x00, 0x00, 0x00)) // bufferSizeDB (24-bit)
-    dcd.write(byteArrayOf(0x00, 0x01, 0xF4.toByte(), 0x00)) // maxBitrate (128kbps)
-    dcd.write(byteArrayOf(0x00, 0x01, 0xF4.toByte(), 0x00)) // avgBitrate (128kbps)
-    // DecoderSpecificInfo tag 0x05
-    dcd.write(0x05)
-    dcd.write(audioSpecificConfig.size)
-    dcd.write(audioSpecificConfig)
-
-    val dcdBytes = dcd.toByteArray()
-    esd.write(0x04)
-    esd.write(dcdBytes.size)
-    esd.write(dcdBytes)
-
-    // SLConfigDescriptor tag 0x06
-    esd.write(byteArrayOf(0x06, 0x01, 0x02))
-
-    val esdBytes = esd.toByteArray()
-    out.write(byteArrayOf(0x00, 0x00, 0x00, 0x00)) // version(0) + flags(0)
-    out.write(0x03)
-    out.write(esdBytes.size)
-    out.write(esdBytes)
-    return buildBox("esds", out.toByteArray())
-  }
-
   fun buildInitSegment(
     width: Int,
     height: Int,
     sps: ByteArray,
-    pps: ByteArray,
-    audioConfig: ByteArray? = null
+    pps: ByteArray
   ): ByteArray {
     val ftyp = buildFtyp()
 

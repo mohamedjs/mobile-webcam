@@ -8,7 +8,6 @@ import { BitratePicker } from './BitratePicker';
 import { RestartWarning } from './RestartWarning';
 import { ExposureControls, TorchButton, ZoomSlider } from '@/features/camera';
 import { CinematicPanel } from '@/features/cinematic';
-import { AudioPanel } from '@/features/audio';
 
 const ROTATIONS = [0, 90, 180, 270] as const;
 
@@ -105,7 +104,6 @@ export function SettingsSheetContent() {
 
       <SheetSection title="Cinematic"><CinematicPanel /></SheetSection>
       <SheetSection title="Focus & exposure"><ExposureControls /></SheetSection>
-      <SheetSection title="Audio"><AudioPanel /></SheetSection>
 
       <SheetSection title="Lens">
         <Row label="Lock lens" hint="hides the camera switcher entirely" last>

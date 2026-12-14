@@ -3,16 +3,14 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebcamPreview } from '@/native/WebcamPreview';
-import { WebcamServer } from '@/native/WebcamServer';
 import { colors, font, radius, space } from '@/shared/theme/tokens';
 import { SettingsSheet } from '@/shared/ui';
 import { useStreamStore } from '@/features/streaming';
-import { useSettingsStore, SettingsSheetContent } from '@/features/settings';
+import { SettingsSheetContent } from '@/features/settings';
 import { usePairingToken, usePermissions } from '@/features/connection';
-import { Settings, HelpCircle, Wifi, Mic, MicOff, Power } from 'lucide-react-native';
+import { Settings, HelpCircle, Wifi, Power } from 'lucide-react-native';
 
 export default function Home() {
-  const settings = useSettingsStore((s) => s.settings);
   const running = useStreamStore((s) => s.running);
   const busy = useStreamStore((s) => s.busy);
   const start = useStreamStore((s) => s.start);
@@ -20,15 +18,9 @@ export default function Home() {
   const clients = useStreamStore((s) => s.clients);
   const insets = useSafeAreaInsets();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  
+
   const { token } = usePairingToken();
   const { allGranted } = usePermissions();
-
-  const toggleMic = async () => {
-    if (settings) {
-      await WebcamServer.updateSettings({ audio: { enabled: !settings.audio.enabled } });
-    }
-  };
 
   const toggleServer = () => {
     if (running) {
@@ -89,13 +81,6 @@ export default function Home() {
       <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)}>
         <SettingsSheetContent />
       </SettingsSheet>
-
-      {/* Bottom Right: Mic Toggle */}
-      <View style={[styles.bottomRight, { bottom: insets.bottom || space.md }]}>
-        <Pressable style={styles.micButton} onPress={toggleMic}>
-          {settings?.audio.enabled ? <Mic size={24} color="#FFF" /> : <MicOff size={24} color="#FFF" />}
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -152,19 +137,6 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  bottomRight: {
-    position: 'absolute',
-    right: space.md,
-    zIndex: 10,
-  },
-  micButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: 'rgba(30,30,30,0.8)',
     justifyContent: 'center',
     alignItems: 'center',
   },

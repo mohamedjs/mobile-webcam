@@ -48,7 +48,7 @@ Always use `npx expo install`, never bare `npm install`, for anything with nativ
 sudo apt install -y \
   v4l2loopback-dkms v4l2loopback-utils \
   libusbmuxd-tools usbmuxd libimobiledevice-utils \
-  ffmpeg pipewire-audio-client-libraries pipewire-utils
+  ffmpeg
 ```
 
 `libusbmuxd-tools` is the package that provides `iproxy` on Ubuntu 24.04 — **not**
@@ -60,7 +60,6 @@ Verify:
 iproxy --help >/dev/null && echo "iproxy ok"
 idevice_id -l                      # must print the iPhone UDID
 modinfo v4l2loopback | head -3
-pactl info | grep 'Server Name'    # expect PipeWire
 ```
 
 ## 3. Mobile stack
@@ -89,7 +88,7 @@ npm; it lives in the repo and is linked by `expo prebuild`.
 
 | Responsibility | Apple API |
 |---|---|
-| Capture session | `AVCaptureSession`, `AVCaptureDeviceInput`, `AVCaptureVideoDataOutput`, `AVCaptureAudioDataOutput` |
+| Capture session | `AVCaptureSession`, `AVCaptureDeviceInput`, `AVCaptureVideoDataOutput` |
 | Lens discovery | `AVCaptureDevice.DiscoverySession` |
 | Cinematic capture | `AVCaptureDeviceInput.isCinematicVideoCaptureEnabled` (iOS 26+) |
 | Depth (fallback blur) | `AVCaptureDepthDataOutput`, `AVCaptureDataOutputSynchronizer` |
@@ -114,12 +113,10 @@ Configured in `app.config.ts`:
 - `expo-build-properties` — set `ios.deploymentTarget` to `"16.0"`.
 - The local `webcam-server` plugin, which must add:
   - `NSCameraUsageDescription`
-  - `NSMicrophoneUsageDescription`
   - `NSLocalNetworkUsageDescription` — **required even over USB**, because
     `NWListener` binding a TCP port triggers the Local Network permission prompt.
     Denying it makes the server silently fail to bind. This is precisely the
     failure mode that broke the off-the-shelf app this project replaces.
-  - `UIBackgroundModes: ["audio"]` — see [05-features.md §F12](05-features.md).
   - `UIFileSharingEnabled: false`
 
 ## 4. Desktop stack
@@ -133,8 +130,7 @@ Configured in `app.config.ts`:
 | Validation | **Zod** | One schema set, shared with mobile, validating both wire directions. |
 | Process supervision | `node:child_process` | ffmpeg and iproxy are child processes. No PM2 — the service owns its children. |
 | Media | **ffmpeg as a subprocess** | Never a WASM/JS decoder. Hardware paths and V4L2 output live in ffmpeg. |
-| Device detection | `libimobiledevice` CLIs (`idevice_id`) | Already installed, no native addon to compile. |
-| Audio | `pactl` CLI | PipeWire's Pulse shim. No native binding needed. |
+| Device detection | `libimobiledevice` CLIs (`idevice_id`) & `adb` | Already installed, no native addon to compile. |
 | Logging | **pino** | Structured JSON, low overhead, pretty-printed in dev. |
 | Config | Zod-validated file at `~/.config/mobile_webcam/config.json` + env override | |
 | Tests | `node:test` + `c8` | Built in. No Jest. |
@@ -200,7 +196,7 @@ source file stays under 500 lines.
 ```bash
 # once
 npm install
-npm run setup:linux            # scripts/setup-linux.sh — modules, sinks, udev
+npm run setup:linux            # scripts/setup-linux.sh — v4l2loopback module & udev
 
 # mobile — first build only, ~15 min on EAS
 cd mobile

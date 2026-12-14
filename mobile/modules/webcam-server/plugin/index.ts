@@ -15,16 +15,8 @@ const withWebcamServerPlugin: ConfigPlugin = (config) => {
   config = withInfoPlist(config, (cfg) => {
     cfg.modResults['NSCameraUsageDescription'] ??=
       'webcamo uses the camera to stream video to your computer over USB.';
-    cfg.modResults['NSMicrophoneUsageDescription'] ??=
-      'webcamo uses the microphone to stream audio to your computer over USB.';
     cfg.modResults['NSLocalNetworkUsageDescription'] ??=
       'webcamo runs a local server so your computer can read the camera over the USB cable.';
-
-    const modes = new Set<string>(
-      (cfg.modResults['UIBackgroundModes'] as string[] | undefined) ?? [],
-    );
-    modes.add('audio');
-    cfg.modResults['UIBackgroundModes'] = [...modes];
     cfg.modResults['UIFileSharingEnabled'] = false;
     return cfg;
   });
@@ -34,12 +26,10 @@ const withWebcamServerPlugin: ConfigPlugin = (config) => {
 
     const requiredPermissions = [
       'android.permission.CAMERA',
-      'android.permission.RECORD_AUDIO',
       'android.permission.INTERNET',
       'android.permission.WAKE_LOCK',
       'android.permission.FOREGROUND_SERVICE',
       'android.permission.FOREGROUND_SERVICE_CAMERA',
-      'android.permission.FOREGROUND_SERVICE_MICROPHONE',
     ];
 
     manifest['uses-permission'] ??= [];

@@ -40,12 +40,11 @@ Architecture: $ARCH
 Installed-Size: $SIZE
 Maintainer: Mohamed <mohamed@tripklik.com>
 Homepage: https://github.com/mohamedjs/mobile-webcam
-Depends: ffmpeg, v4l2loopback-utils, libusbmuxd-tools, adb, nodejs (>= 20.0.0)
-Recommends: v4l2loopback-dkms, pipewire, pipewire-pulse
+Depends: ffmpeg, v4l2loopback-dkms, v4l2loopback-utils, libusbmuxd-tools, adb, nodejs (>= 20.0.0)
 Description: Turn your iPhone or Android phone into a studio webcam over USB
  Webcamo streams pristine 4K & 1080p60 video from your phone over USB cable
- into a native virtual webcam (/dev/video9) and virtual microphone on Linux.
- Zero cloud, hardware H.264 fMP4 encoded, 50ms latency.
+ into a native virtual webcam (/dev/video9) on Linux.
+ Zero cloud, hardware H.264 fMP4 encoded, low latency, camera-only.
 CONTROL
 
 cat > "$PKG/DEBIAN/postinst" <<'POSTINST'

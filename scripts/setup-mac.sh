@@ -35,7 +35,7 @@ fi
 
 echo
 say "Setup complete!"
-say "Note: The Node.js desktop server pipeline is currently designed for Linux (requires v4l2/PipeWire)."
+say "Note: On macOS, Webcamo uses its embedded CoreMediaIO camera extension (or OBS Virtual Camera)."
 say "To use your iPhone as a webcam on macOS:"
 say "  1. Run this command in a terminal: iproxy 8080 8080"
 say "  2. Open the mobile app and tap 'Start server'"

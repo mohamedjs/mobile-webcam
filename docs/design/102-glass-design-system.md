@@ -106,7 +106,7 @@ Webcamo is a **precision optical instrument**, not a generic SaaS dashboard. Eve
 - **Spacing Scale (8-pt base, 4-pt half step):** `space.1 = 4px`, `space.2 = 8px`, `space.3 = 12px`, `space.4 = 16px`, `space.5 = 20px`, `space.6 = 24px`, `space.8 = 32px`, `space.10 = 40px`, `space.12 = 48px`.
 - **Desktop Layout Architecture:**
   - **Top Glass Bar (`52px`):** Brand + active device pill (USB/Wi-Fi + iOS/Android) + state badge on left; measured `RES · FPS` HUD, `Pro` status / upgrade button, primary `Start / Stop` button, `Settings`, `AR/EN`, and `Theme` controls on right.
-  - **Left Inspector Rail (`328px`, collapsible on narrow screens):** Segmented tab switcher (`Camera`, `Look`, `Pro`, `Audio`) keeping controls focused and scannable without endless scrolling.
+  - **Left Inspector Rail (`328px`, collapsible on narrow screens):** Segmented tab switcher (`Camera`, `Pro Look`) keeping controls focused and scannable without endless scrolling.
   - **Main Camera Stage (`flex: 1`):** Edge-to-edge rounded (`20px`) optical viewfinder with floating translucent glass top-left live tally & resolution pill, floating bottom-center quick lens/action bar, interactive tap-to-focus reticle, and floating 10-second Pro Preview countdown pill when active.
   - **Bottom Measured Strip (`6-column` telemetry grid + compact collapsible Event Log):** Real measured FPS, actual resolution, bitrate, dropped frames/segments, thermal state, and phone battery.
 - **Border Radii:** `radius.xs = 6px` (micro pills), `radius.sm = 8px` (buttons, inputs), `radius.md = 12px` (control cards, segmented well), `radius.lg = 16px` (floating HUD bar, popover), `radius.xl = 20px` (camera stage, upgrade modal), `radius.pill = 9999px` (toggles, status chips, lens dials).
@@ -131,7 +131,7 @@ All transitions collapse to `0ms` under `@media (prefers-reduced-motion: reduce)
 ### 6.1 Sidebar & Control Panel
 - Rail width `328px`, `glass.surface` fill, `1px` right hairline (`glass.stroke`).
 - Inside rail: grouped glass cards (`radius.md`, `12px` padding, `12px` gap) with `type.micro` uppercase section labels above each card.
-- Tab strip (`Camera` · `Look` · `Audio`) uses the Segmented Control pattern pinned at top of the sidebar so users reach any control in one click.
+- Tab strip (`Camera` · `Pro Look`) uses the Segmented Control pattern pinned at top of the sidebar so users reach any control in one click.
 
 ### 6.2 Precision Slider
 - Track height `4px`, pill ends, `glass.input` background with `#F0A500` active fill from left (or from center `0` for bipolar controls like Exposure Bias `-2..+2 EV` and Warmth `-50..+50`).
@@ -176,9 +176,9 @@ All transitions collapse to `0ms` under `@media (prefers-reduced-motion: reduce)
 
 ### 7.1 iOS (SwiftUI / Expo RN Native Feel)
 - **Materials:** Map `glass.surface` → `.regularMaterial` (`UIBlurEffect.Style.systemThinMaterialDark`), `glass.hud` → `.ultraThinMaterial` dark with `0.5pt` `Color.white.opacity(0.14)` stroke.
-- **Typography & Icons:** Native SF Pro Display / SF Pro Text + SF Mono (`monospacedDigit()`); exclusively **SF Symbols** (`cable.connector`, `wifi`, `camera.aperture`, `mic.fill`, `bolt.fill`, `gearshape`, `qrcode`, `battery.75`).
+- **Typography & Icons:** Native SF Pro Display / SF Pro Text + SF Mono (`monospacedDigit()`); exclusively **SF Symbols** (`cable.connector`, `wifi`, `camera.aperture`, `bolt.fill`, `gearshape`, `qrcode`, `battery.75`).
 - **Layout Idioms:** Respect Dynamic Island (`safeAreaInsets.top`), bottom floating glass lens wheel (`0.5× · 1× · 3×`) with subtle haptic ticks (`UISelectionFeedbackGenerator`), iOS grouped inset list rows in Settings (`16pt` corner radius, `0.5pt` hairlines, native `UISwitch` tinted `#F0A500`).
-- **Live Screen:** Full-bleed edge-to-edge camera preview, floating top pill (`LIVE · 1080p60 · USB`), right-edge compact translucent tool buttons (Torch, Flip, Mic, Lock Focus), bottom floating lens ring + glass Start/Stop shutter control.
+- **Live Screen:** Full-bleed edge-to-edge camera preview, floating top pill (`LIVE · 1080p60 · USB`), right-edge compact translucent tool buttons (Torch, Flip, Lock Focus, Settings), bottom floating lens ring + glass Start/Stop shutter control. Camera-only (no audio controls).
 
 ### 7.2 Android (Material 3 Structure + Glass Skin)
 - **Materials:** Android 12+ (`API 31+`) applies real `RenderEffect.createBlurEffect(24f, 24f, Shader.TileMode.CLAMP)` on floating HUD surfaces; Android 8–11 (`API 26–30`) falls back cleanly to `rgba(18, 20, 26, 0.86)` with identical `1dp` `rgba(255,255,255,0.12)` strokes.

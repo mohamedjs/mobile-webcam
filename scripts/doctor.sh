@@ -12,7 +12,6 @@ set -uo pipefail
 VIDEO_NR="${MW_VIDEO_NR:-9}"
 VIDEO_DEV="/dev/video${VIDEO_NR}"
 VIDEO_LABEL="${MW_VIDEO_LABEL:-Mobile Webcam}"
-SINK="${MW_AUDIO_SINK:-mobile_webcam_mic}"
 DEVICE_PORT="${MW_DEVICE_PORT:-8080}"
 
 PASS=0; FAIL=0
@@ -33,9 +32,9 @@ else
   bad "iproxy not found" "sudo apt install libusbmuxd-tools   (NOT libimobiledevice-utils)"
 fi
 
-for c in ffmpeg idevice_id v4l2loopback-ctl pactl; do
+for c in ffmpeg idevice_id v4l2loopback-ctl; do
   if command -v "$c" >/dev/null; then ok "$c installed"
-  else bad "$c not found" "sudo apt install ffmpeg libimobiledevice-utils v4l2loopback-utils pipewire-utils"; fi
+  else bad "$c not found" "sudo apt install ffmpeg libimobiledevice-utils v4l2loopback-utils"; fi
 done
 
 # --- usbmuxd + device --------------------------------------------------------
@@ -84,23 +83,6 @@ if grep -q '^v4l2loopback' <<<"$LSMOD"; then
 else
   bad "v4l2loopback not loaded" "sudo modprobe v4l2loopback   (or: npm run setup:linux)"
 fi
-
-# --- audio -------------------------------------------------------------------
-SINKS="$(pactl list short sinks 2>/dev/null || true)"
-SOURCES="$(pactl list short sources 2>/dev/null || true)"
-case "$SINKS" in
-  *"$SINK"*)
-  ok "PipeWire sink \"$SINK\" present"
-  case "$SOURCES" in
-    *"${SINK}.monitor"*) ok "monitor source \"${SINK}.monitor\" present" ;;
-    *) bad "monitor source missing" "pactl unload-module module-null-sink; then npm run setup:linux" ;;
-  esac
-  ;;
-  *)
-  bad "PipeWire sink \"$SINK\" missing" \
-      "pactl load-module module-null-sink sink_name=$SINK sink_properties=device.description=Mobile_Webcam_Mic"
-  ;;
-esac
 
 # --- phone app ---------------------------------------------------------------
 # If the service is already running its own tunnel, reuse it. Spawning a second

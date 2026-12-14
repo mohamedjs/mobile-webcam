@@ -6,7 +6,7 @@ import { useStreamStore } from '@/features/streaming';
 
 export default function Connection() {
   const { token, enabled } = usePairingToken();
-  const { camera, microphone, openSettings, refresh } = usePermissions();
+  const { camera, openSettings, refresh } = usePermissions();
   const running = useStreamStore((s) => s.running);
   const port = useStreamStore((s) => s.port);
   const clients = useStreamStore((s) => s.clients);
@@ -43,11 +43,8 @@ export default function Connection() {
       </Card>
 
       <Card title="Permissions">
-        <Row label="Camera">
+        <Row label="Camera" last>
           <Badge label={camera ? 'granted' : 'missing'} tone={camera ? 'ok' : 'bad'} />
-        </Row>
-        <Row label="Microphone" last>
-          <Badge label={microphone ? 'granted' : 'missing'} tone={microphone ? 'ok' : 'bad'} />
         </Row>
         <Text style={styles.note}>
           If the server will not start, iOS has blocked the local network. That

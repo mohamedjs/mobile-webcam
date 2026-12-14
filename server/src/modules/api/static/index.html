@@ -691,24 +691,6 @@
     color: var(--text-primary);
   }
 
-  /* Audio VU bar */
-  .vu-meter {
-    height: 6px;
-    border-radius: 99px;
-    background: var(--glass-input);
-    overflow: hidden;
-    display: flex;
-    gap: 2px;
-    padding: 1px;
-  }
-  .vu-fill {
-    height: 100%;
-    width: 34%;
-    border-radius: 99px;
-    background: linear-gradient(90deg, var(--sem-ok) 0%, var(--accent) 80%, var(--sem-live) 100%);
-    transition: width 160ms ease;
-  }
-
   .code-box {
     display: flex;
     align-items: center;
@@ -1383,7 +1365,6 @@
             <span data-i18n="tabPro">Pro Look</span>
             <span class="seg-dot" aria-hidden="true"></span>
           </button>
-          <button class="seg-btn" data-tab="audio" role="tab" aria-selected="false" data-i18n="tabAudio">Audio</button>
         </div>
       </div>
 
@@ -1522,6 +1503,30 @@
               <div class="control-row">
                 <span class="control-label-strong" data-i18n="lockLens">Lock lens during call</span>
                 <label class="switch"><input type="checkbox" id="c-lock-lens" /><span class="switch-track"></span></label>
+              </div>
+            </div>
+          </section>
+
+          <!-- Virtual Camera Output -->
+          <section>
+            <div class="section-head">
+              <span class="section-title" data-i18n="secOutput">Virtual Camera Output</span>
+            </div>
+            <div class="glass-card">
+              <div class="control-row">
+                <span class="control-label">Stream Profile</span>
+                <span id="v-profile" class="control-val">—</span>
+              </div>
+              <div class="control-row">
+                <span class="control-label">Virtual Device</span>
+                <span id="v-video" class="control-val" style="font-size:11.5px">—</span>
+              </div>
+              <div class="control-block">
+                <span class="control-label">OBS Direct Stream URL</span>
+                <div class="code-box">
+                  <code id="v-url">http://127.0.0.1:8080/stream.mp4</code>
+                  <button id="btn-copy-url" class="btn btn-glass" style="height:22px;padding:0 8px;font-size:10.5px">Copy</button>
+                </div>
               </div>
             </div>
           </section>
@@ -1695,55 +1700,6 @@
           </section>
         </div>
 
-        <!-- ── TAB 3: AUDIO & OUTPUT ────────────────────────────────── -->
-        <div id="panel-audio" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:14px">
-          <section>
-            <div class="section-head">
-              <span class="section-title" data-i18n="secAudio">Microphone Routing</span>
-            </div>
-            <div class="glass-card">
-              <div class="control-row">
-                <span class="control-label-strong" data-i18n="microphone">Phone Microphone</span>
-                <label class="switch"><input type="checkbox" id="c-audio" checked /><span class="switch-track"></span></label>
-              </div>
-              <div class="control-block">
-                <div class="control-row">
-                  <span class="control-label">Input Level</span>
-                  <span id="v-mic-db" class="control-val">-18 dB</span>
-                </div>
-                <div class="vu-meter"><div id="vu-fill" class="vu-fill"></div></div>
-              </div>
-              <div class="control-row">
-                <span class="control-label">Virtual Sink</span>
-                <span id="v-sink" class="control-val" style="font-size:11px;max-width:170px;overflow:hidden;text-overflow:ellipsis">—</span>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <div class="section-head">
-              <span class="section-title" data-i18n="secOutput">Virtual Camera Output</span>
-            </div>
-            <div class="glass-card">
-              <div class="control-row">
-                <span class="control-label">Stream Profile</span>
-                <span id="v-profile" class="control-val">—</span>
-              </div>
-              <div class="control-row">
-                <span class="control-label">Virtual Device</span>
-                <span id="v-video" class="control-val" style="font-size:11.5px">—</span>
-              </div>
-              <div class="control-block">
-                <span class="control-label">OBS Direct Stream URL</span>
-                <div class="code-box">
-                  <code id="v-url">http://127.0.0.1:8080/stream.mp4</code>
-                  <button id="btn-copy-url" class="btn btn-glass" style="height:22px;padding:0 8px;font-size:10.5px">Copy</button>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-
       </div>
     </aside>
 
@@ -1899,7 +1855,6 @@
           <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>720p at 30 fps</li>
           <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Zero watermark ever</li>
           <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>USB &amp; Wi-Fi streaming</li>
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Phone microphone routing</li>
           <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>10-sec preview of all Pro tools</li>
         </ul>
       </div>
@@ -1990,10 +1945,6 @@
       <div class="diag-row">
         <span>Virtual Camera</span>
         <span class="diag-meta"><span id="diag-cam-dot" class="status-dot"></span><span id="diag-cam-val">—</span></span>
-      </div>
-      <div class="diag-row">
-        <span>Virtual Microphone</span>
-        <span class="diag-meta"><span id="diag-mic-dot" class="status-dot ok"></span><span id="diag-mic-val">—</span></span>
       </div>
       <div class="diag-row">
         <span>USB Tunnel</span>
@@ -2102,14 +2053,12 @@ const I18N = {
     stop: 'Stop',
     tabCamera: 'Camera',
     tabPro: 'Pro Look',
-    tabAudio: 'Audio',
     secPresets: 'Presets',
     secOptics: 'Optics & Format',
     secFraming: 'Framing & Locks',
     secBlur: 'AI Portrait Blur',
     secLighting: 'Studio Lighting',
     secColor: 'LUTs & Color Grading',
-    secAudio: 'Microphone Routing',
     secOutput: 'Virtual Camera Output',
     lens: 'Lens',
     resolution: 'Resolution',
@@ -2127,7 +2076,6 @@ const I18N = {
     cinematic: 'Native Cinematic Depth',
     aperture: 'Aperture',
     relight: 'Studio Relight',
-    microphone: 'Phone Microphone',
     previewPaused: 'Camera preview paused',
     previewDesc: 'Reads directly from your Webcamo virtual camera — exact framing and color your call sees, without interrupting Zoom, Meet, or OBS.',
     showPreview: 'Show preview',
@@ -2147,14 +2095,12 @@ const I18N = {
     stop: 'إيقاف',
     tabCamera: 'الكاميرا',
     tabPro: 'مظهر Pro',
-    tabAudio: 'الصوت',
     secPresets: 'الإعدادات المحفوظة',
     secOptics: 'العدسة والجودة',
     secFraming: 'الإطار والتثبيت',
     secBlur: 'عزل الخلفية بالذكاء',
     secLighting: 'إضاءة الاستوديو',
     secColor: 'الألوان و LUTs',
-    secAudio: 'توجيه الميكروفون',
     secOutput: 'مخرج الكاميرا الافتراضية',
     lens: 'العدسة',
     resolution: 'الدقة',
@@ -2172,7 +2118,6 @@ const I18N = {
     cinematic: 'الوضع السينمائي الأصلي',
     aperture: 'فتحة العدسة',
     relight: 'إضاءة الاستوديو',
-    microphone: 'ميكروفون الهاتف',
     previewPaused: 'معاينة الكاميرا متوقفة',
     previewDesc: 'تقرأ المعاينة مباشرة من كاميرا Webcamo الافتراضية — نفس الصورة والألوان التي يراها الاجتماع دون مقاطعة.',
     showPreview: 'عرض المعاينة',
@@ -2219,7 +2164,7 @@ function switchTab(tab) {
     b.classList.toggle('active', active);
     b.setAttribute('aria-selected', String(active));
   });
-  ['camera', 'pro', 'audio'].forEach((t) => {
+  ['camera', 'pro'].forEach((t) => {
     $(`panel-${t}`).classList.toggle('hidden', t !== tab);
   });
 }
@@ -2560,8 +2505,6 @@ function paintSettings() {
     ? `Tier ${caps.cinematic.tier} hardware depth · up to ${caps.cinematic.maxFps} fps`
     : 'Hardware Cinematic unavailable on this phone (use AI Portrait Blur above)';
 
-  $('c-audio').checked = settings.audio.enabled;
-
   $('hud-res').textContent = `${settings.resolution.width}×${settings.resolution.height}`;
   $('hud-stage-format').textContent = `${settings.resolution.height}p · ${settings.fps}`;
   document.querySelectorAll('input[type="range"].glass-range').forEach(paintSliderTrack);
@@ -2603,12 +2546,10 @@ function paintStatus() {
   const videoLabel = status.video?.exists ? (status.video.label || status.video.path) : 'not configured';
   $('v-video').textContent = videoLabel;
   $('v-url').textContent = status.streamUrl;
-  $('v-sink').textContent = status.audio?.monitor ?? '—';
 
   // Update diagnostics modal
   $('diag-cam-dot').className = 'status-dot ' + (status.video?.exists ? 'ok' : 'warn');
   $('diag-cam-val').textContent = status.video?.exists ? `${videoLabel} (${status.video.path})` : `${status.video?.path ?? '/dev/video9'} missing`;
-  $('diag-mic-val').textContent = status.audio?.monitor ?? 'mobile_webcam_mic.monitor';
   $('diag-tun-dot').className = 'status-dot ' + (status.tunnel?.open ? 'ok' : 'warn');
   $('diag-tun-val').textContent = status.tunnel?.open ? status.tunnel.baseUrl : 'waiting for phone';
 }
@@ -2913,7 +2854,6 @@ $('btn-grid').onclick = () => {
   $('btn-grid').classList.toggle('active', on);
 };
 
-on('c-audio', 'change', (e) => patch({ audio: { enabled: e.target.checked } }));
 $('btn-copy-url').onclick = async () => {
   try { await navigator.clipboard.writeText($('v-url').textContent); $('btn-copy-url').textContent = 'Copied'; setTimeout(() => { $('btn-copy-url').textContent = 'Copy'; }, 1200); } catch {}
 };

@@ -14,7 +14,7 @@ import { colors, font, radius, space } from '../theme/tokens';
 /**
  * Bottom sheet holding every setting in one scrollable surface.
  *
- * Replaces the per-topic routes (`/settings/video`, `/settings/audio`, …):
+ * Replaces the per-topic routes (`/settings/video`, `/settings/advanced`, …):
  * pushing a screen hid the camera preview, and changing a setting is something
  * you do *while* watching the picture. The sheet covers roughly the lower
  * three-quarters so the preview stays visible above it.
