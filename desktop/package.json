@@ -1,7 +1,7 @@
 {
   "name": "webcamo-desktop",
   "productName": "Webcamo",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Webcamo desktop app: control dashboard for the Webcamo phone-as-webcam daemon",
   "homepage": "https://mohamedjs.github.io/mobile-webcam/",
   "desktopName": "webcamo-desktop.desktop",

@@ -29,7 +29,7 @@ jobs:
       - name: Configure & compile WebcamoVCam.dll (MSVC C++20)
         shell: pwsh
         run: |
-          cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -G "Visual Studio 17 2022" -A x64
+          cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -A x64
           cmake --build windows/WebcamoVCam/build --config Release
           Get-Item windows/WebcamoVCam/build/Release/WebcamoVCam.dll
           Get-Item windows/WebcamoVCam/build/Release/webcamo-vcam-ctl.exe

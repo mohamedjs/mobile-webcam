@@ -90,7 +90,7 @@ jobs:
       - name: Compile WebcamoVCam.dll (Media Foundation Virtual Camera)
         shell: pwsh
         run: |
-          cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -G "Visual Studio 17 2022" -A x64
+          cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -A x64
           cmake --build windows/WebcamoVCam/build --config Release
 
       - name: Build server and Electron Windows NSIS installer
