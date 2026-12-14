@@ -56,7 +56,8 @@
       "maintainer": "Webcamo <webcamo@users.noreply.github.com>",
       "synopsis": "Use your phone as a webcam",
       "artifactName": "${productName}-${version}-${arch}.${ext}",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "icon": "build/icons"
     },
     "deb": {
       "packageName": "webcamo-desktop",
