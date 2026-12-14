@@ -32,6 +32,34 @@ Frosted `40px`-blur modal comparing Free (`720p30`, zero watermark ever) against
 ![Desktop Settings and Diagnostics](screenshots/desktop/04-settings.png)
 Live `/api/config` and `/api/status` settings modal displaying USB/Wi-Fi transport, pairing token, real Linux virtual camera (`/dev/video9`) status, daemon switches, and license tier.
 
+### 05 — 7-Day Full Pro Trial Active State
+![Desktop Trial State](screenshots/desktop/05-trial-state.png)
+Real Electron window on fresh first launch: quiet Optical Amber trial chip (`Pro trial · 7 days left`) in the header, all Pro features (1080p/4K, AI Portrait Blur, Studio Relight, LUTs, Presets) unlocked out of the box, zero audio tab.
+
+### 06 — Trial Ended Sheet (One-Time Expiry Prompt)
+![Desktop Trial Ended](screenshots/desktop/06-trial-ended.png)
+One-time frosted glass sheet shown after 7 days expire (`Your Pro trial ended — Unlock Pro Forever, $30 one-time`) with `Buy Pro — $30 Once`, `Enter license key`, and honest `Continue with Free (720p30)` exit.
+
+### 07 — Offline License Key Entry Sheet
+![Desktop License Entry](screenshots/desktop/07-license-entry.png)
+Inline license activation drawer (`Enter license key`) backed by `POST /api/license/activate`, Ed25519 offline token verification, device management/deactivation, and activation feedback states.
+
+---
+
+## Mobile Companion — Real Running Android Build (Emulator `1080×2400`)
+
+### Android 01 — Connect / Home (Real App)
+![Android Real Connect](screenshots/mobile/android-01-connect.png)
+Real Android release APK running on Android 14 emulator: Obsidian Glass surface, Material 3 `USB (ADB)` / `Wi-Fi` switcher, USB Debugging readiness card, QR + pairing code, `1× Wide / 1080p 30 / Camera Only` pills, and single Optical Amber `Start Camera` button (zero purchase UI, zero audio).
+
+### Android 02 — Live Camera View (Real App)
+![Android Real Live](screenshots/mobile/android-02-live.png)
+Real Camera2 live viewfinder with translucent HUD (`READY | ADB USB | 720p 30`, `30 fps · 100%`), amber tap-to-focus `AF` corner reticle, right-edge glass tool dock (torch, flip, AE/AF lock, diagnostics), optical amber lens pill, and stop shutter.
+
+### Android 03 — Settings Sheet (Real App)
+![Android Real Settings](screenshots/mobile/android-03-settings.png)
+Real Material 3 Obsidian Glass settings sheet with `VIDEO` controls (Resolution, Frame rate, Camera lens, Stabilization, Bitrate slider), `BATTERY & DISPLAY` toggles (Battery saver, Keep screen awake, Lock lens in call), and `OPTICS & FRAMING` — strictly camera-only with zero buy buttons or external links.
+
 ---
 
 ## Desktop — Concept Comparison (Generated Concept — Not Running Code)
