@@ -15,7 +15,6 @@ export const DEFAULT_CONTROL_PORT = 47800;
 /** Virtual device identities. Changing these makes consumer apps forget the selection. */
 export const VIDEO_DEVICE_LABEL = 'Mobile Webcam';
 export const VIDEO_DEVICE_NR = 9;
-export const AUDIO_SINK_NAME = 'mobile_webcam_mic';
 
 /**
  * The pixel format written to the V4L2 device.

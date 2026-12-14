@@ -11,7 +11,7 @@ final class ExtensionManager: NSObject, ObservableObject, OSSystemExtensionReque
   @Published var status: String = "Not installed"
   @Published var busy = false
 
-  private let identifier = "com.mobilewebcam.app.extension"
+  private let identifier = "com.webcamo.desktop.camera-extension"
 
   func install() {
     busy = true

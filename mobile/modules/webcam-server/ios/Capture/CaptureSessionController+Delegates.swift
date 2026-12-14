@@ -2,19 +2,12 @@ import AVFoundation
 
 // MARK: - Sample buffers
 
-extension CaptureSessionController: AVCaptureVideoDataOutputSampleBufferDelegate,
-                                   AVCaptureAudioDataOutputSampleBufferDelegate {
+extension CaptureSessionController: AVCaptureVideoDataOutputSampleBufferDelegate {
   func captureOutput(
     _ output: AVCaptureOutput,
     didOutput sampleBuffer: CMSampleBuffer,
     from connection: AVCaptureConnection
   ) {
-    if output is AVCaptureAudioDataOutput {
-      writer.append(audio: sampleBuffer)
-      updateAudioLevel(sampleBuffer)
-      return
-    }
-
     if activeProfile == "mjpeg" {
       guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer),
             let jpeg = mjpeg.encode(pixels, mirror: settings.mirror) else { return }
@@ -46,24 +39,6 @@ extension CaptureSessionController: AVCaptureVideoDataOutputSampleBufferDelegate
   }
 
   private var depthOutputIsIdle: Bool { true }
-
-  private func updateAudioLevel(_ sample: CMSampleBuffer) {
-    guard let block = CMSampleBufferGetDataBuffer(sample) else { return }
-    var length = 0
-    var pointer: UnsafeMutablePointer<Int8>?
-    guard CMBlockBufferGetDataPointer(
-      block, atOffset: 0, lengthAtOffsetOut: nil,
-      totalLengthOut: &length, dataPointerOut: &pointer) == noErr,
-      let pointer, length > 1 else { return }
-
-    let samples = UnsafeBufferPointer(
-      start: UnsafeRawPointer(pointer).bindMemory(to: Int16.self, capacity: length / 2),
-      count: length / 2)
-    var sum = 0.0
-    for s in samples { let v = Double(s) / 32768.0; sum += v * v }
-    let rms = (sum / Double(samples.count)).squareRoot()
-    Telemetry.shared.setAudioLevel(Float(min(1.0, rms * 3)))
-  }
 }
 
 // MARK: - Depth (tier 2)

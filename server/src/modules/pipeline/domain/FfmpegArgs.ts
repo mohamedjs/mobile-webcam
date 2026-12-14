@@ -1,9 +1,8 @@
 import { V4L2_PIXEL_FORMAT, type Settings, type StreamProfile } from '@mobile-webcam/shared';
+import type { DesktopLookSettings } from '@mobile-webcam/licensing';
 
 export interface FfmpegTargets {
   videoDevice: string;
-  /** Omit for video-only (mic disabled, or the MJPEG profile). */
-  audioSink?: string;
   platform?: 'linux' | 'darwin' | 'win32';
 }
 
@@ -20,6 +19,10 @@ export interface FfmpegBuildInput {
   outputSize?: { width: number; height: number };
   /** Flip horizontally here (phones that cannot mirror in hardware). */
   mirror?: boolean;
+  /** Optional FPS ceiling enforced by tier gating (Free caps at 30 fps). */
+  maxFps?: number;
+  /** Optional Pro desktop look filter settings (LUTs, color grading, studio light). */
+  look?: DesktopLookSettings;
 }
 
 /**
@@ -63,8 +66,8 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   const path = profile === 'mjpeg' ? '/stream.mjpeg' : '/stream.mp4';
   args.push('-i', `${baseUrl}${path}`);
 
-  // --- video ---
-  args.push('-map', '0:v:0');
+  // --- video (camera-only, no audio) ---
+  args.push('-map', '0:v:0', '-an');
   // ALWAYS scale to the configured size, for every profile.
   //
   // The V4L2 device's caps are pinned to settings.resolution. If ffmpeg emits a
@@ -85,8 +88,34 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   filters.push(
     `scale=${out.width}:${out.height}:force_original_aspect_ratio=decrease:flags=fast_bilinear`,
     `pad=${out.width}:${out.height}:(ow-iw)/2:(oh-ih)/2:black`,
-    `format=${V4L2_PIXEL_FORMAT.ffmpeg}`,
   );
+  if (input.maxFps && settings.fps > input.maxFps) {
+    filters.push(`fps=${input.maxFps}`);
+  }
+  if (input.look) {
+    const { contrast, saturation, studioLight, keyLight, vignette, lut, wbKelvin } = input.look;
+    const eqParts: string[] = [];
+    if (contrast !== 0) eqParts.push(`contrast=${(1 + contrast / 100).toFixed(2)}`);
+    if (saturation !== 0) eqParts.push(`saturation=${Math.max(0, 1 + saturation / 100).toFixed(2)}`);
+    if (studioLight && keyLight > 0) eqParts.push(`brightness=${(keyLight / 500).toFixed(3)}`);
+    if (lut === 'mono') eqParts.push('saturation=0');
+    if (eqParts.length > 0) filters.push(`eq=${eqParts.join(':')}`);
+
+    const kelvinShift = (wbKelvin - 5200) / 1800;
+    if (Math.abs(kelvinShift) > 0.08 || (lut !== 'neutral' && lut !== 'mono')) {
+      let rs = kelvinShift * 0.12;
+      let bs = -kelvinShift * 0.12;
+      if (lut === 'kodak') { rs += 0.08; bs -= 0.06; }
+      else if (lut === 'teal') { rs -= 0.06; bs += 0.08; }
+      else if (lut === 'warm') { rs += 0.10; bs -= 0.08; }
+      filters.push(`colorbalance=rs=${rs.toFixed(2)}:bs=${bs.toFixed(2)}`);
+    }
+    if (studioLight && vignette > 0) {
+      const angle = (0.2 + (vignette / 100) * 0.55).toFixed(2);
+      filters.push(`vignette=angle=${angle}`);
+    }
+  }
+  filters.push(`format=${V4L2_PIXEL_FORMAT.ffmpeg}`);
   // The format filter is required: V4L2 consumers reject the encoder's native
   // pixel format, and the failure shows as a black frame rather than an error.
   // It must agree with the pinned device caps or the image shears.
@@ -95,21 +124,8 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   const platform = targets.platform ?? (process.platform as 'linux' | 'darwin' | 'win32');
   if (platform === 'linux' || (!targets.platform && targets.videoDevice.startsWith('/dev/video'))) {
     args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'v4l2', targets.videoDevice);
-    // --- audio ---
-    if (targets.audioSink) {
-      args.push('-map', '0:a:0?', '-f', 'pulse', '-device', targets.audioSink, 'mobile_webcam');
-    }
-  } else if (platform === 'darwin') {
-    args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'null', '-');
-    if (targets.audioSink) {
-      args.push('-map', '0:a:0?', '-f', 'audiotoolbox', targets.audioSink);
-    }
   } else {
-    // win32
     args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'null', '-');
-    if (targets.audioSink) {
-      args.push('-map', '0:a:0?', '-f', 'dshow', `audio=${targets.audioSink}`);
-    }
   }
 
   return args;

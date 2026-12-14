@@ -4,7 +4,6 @@ import android.media.MediaFormat
 
 object EncoderSettings {
   const val MIME_VIDEO = MediaFormat.MIMETYPE_VIDEO_AVC
-  const val MIME_AUDIO = MediaFormat.MIMETYPE_AUDIO_AAC
 
   fun videoFormat(width: Int, height: Int, fps: Int, bitrate: Int): MediaFormat {
     return MediaFormat.createVideoFormat(MIME_VIDEO, width, height).apply {
@@ -17,13 +16,6 @@ object EncoderSettings {
       try {
         setInteger(MediaFormat.KEY_LATENCY, 1)
       } catch (_: Exception) {}
-    }
-  }
-
-  fun audioFormat(sampleRate: Int, channels: Int, bitrate: Int): MediaFormat {
-    return MediaFormat.createAudioFormat(MIME_AUDIO, sampleRate, channels).apply {
-      setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
-      setInteger(MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC)
     }
   }
 }

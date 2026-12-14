@@ -30,6 +30,8 @@ jobs:
 
       - name: Build & test desktop server
         run: |
+          npm run build --workspace=@mobile-webcam/licensing
+          npm run build --workspace=@mobile-webcam/license-server
           npm run build --workspace=@mobile-webcam/server
           npm test --workspace=@mobile-webcam/server
 
@@ -55,6 +57,7 @@ jobs:
         run: |
           npm ci
           npm run build --workspace=@mobile-webcam/shared
+          npm run build --workspace=@mobile-webcam/licensing
           npm run build --workspace=@mobile-webcam/server
           node server/dist/webcamo-bundle.cjs --version
           bash packaging/windows/build-win.sh 0.0.0-ci

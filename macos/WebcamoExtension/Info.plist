@@ -4,7 +4,7 @@
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>WebcamoExtension</string>
-  <key>CFBundleIdentifier</key><string>com.mobilewebcam.app.extension</string>
+  <key>CFBundleIdentifier</key><string>com.webcamo.desktop.camera-extension</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>WebcamoExtension</string>
   <key>CFBundlePackageType</key><string>SYSX</string>
@@ -13,9 +13,9 @@
   <key>CMIOExtension</key>
   <dict>
     <key>CMIOExtensionMachServiceName</key>
-    <string>575ZJY3Y9A.com.mobilewebcam.app.extension</string>
+    <string>$(TeamIdentifierPrefix)com.webcamo.desktop.camera-extension</string>
   </dict>
   <key>NSSystemExtensionUsageDescription</key>
-  <string>Publishes your iPhone as a camera.</string>
+  <string>Publishes your phone as a virtual camera in Zoom, Meet, Teams, and OBS.</string>
 </dict>
 </plist>

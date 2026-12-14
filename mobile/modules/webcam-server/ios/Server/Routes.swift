@@ -249,32 +249,6 @@ struct Routes {
       if let mode = wb["mode"] as? String { settings.whiteBalance.mode = mode }
     }
 
-    if let audio = patch["audio"] as? [String: Any] {
-      let caps = capabilities["audio"] as? [String: Any]
-      if let enabled = audio["enabled"] as? Bool { settings.audio.enabled = enabled }
-      if let rate = audio["sampleRate"] as? Int {
-        let allowed = (caps?["sampleRates"] as? [Int]) ?? [44100, 48000]
-        guard allowed.contains(rate) else {
-          return Issue(field: "audio.sampleRate", message: "Unsupported sample rate \(rate)")
-        }
-        settings.audio.sampleRate = rate
-      }
-      if let channels = audio["channels"] as? Int {
-        let maxChannels = (caps?["maxChannels"] as? Int) ?? 2
-        guard channels >= 1, channels <= maxChannels else {
-          return Issue(field: "audio.channels",
-                       message: "Device supports at most \(maxChannels) channels")
-        }
-        settings.audio.channels = channels
-      }
-      if let bitrate = audio["bitrate"] as? Int {
-        guard (32_000...320_000).contains(bitrate) else {
-          return Issue(field: "audio.bitrate", message: "Audio bitrate must be 32-320 kbps")
-        }
-        settings.audio.bitrate = bitrate
-      }
-    }
-
     return nil
   }
 }

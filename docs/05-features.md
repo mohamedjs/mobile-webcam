@@ -36,7 +36,7 @@ no manual steps.
 
 ## F2 — Video streaming · P0
 
-fMP4 (H.264 + AAC) from phone to `/dev/videoN`.
+fMP4 (H.264 video-only) from phone to `/dev/videoN`.
 
 **Behaviour**
 
@@ -153,26 +153,9 @@ themselves.
 
 ---
 
-## F6 — Microphone streaming · P0
+## F6 — Removed (Camera-only product)
 
-**Behaviour**
-
-- `AVCaptureAudioDataOutput` into the same `AVAssetWriter`, so A/V share a timebase.
-- AAC 48 kHz mono 128 kbps by default; stereo optional.
-- Desktop side: ffmpeg writes to a PipeWire null sink; its `.monitor` source is the
-  virtual microphone.
-- Mic can be disabled — then ffmpeg runs video-only and the sink is left in place.
-- Configure the session with `.videoChatMode` / `.measurement` so iOS does not
-  apply aggressive processing intended for phone calls.
-
-**Acceptance criteria**
-
-- [ ] "Mobile Webcam Mic" appears in `pavucontrol` and GNOME Sound settings.
-- [ ] Selectable in Google Meet, Zoom, and OBS.
-- [ ] A/V drift under 100 ms after 30 minutes.
-- [ ] Toggling the mic off and on recovers within 3 s.
-- [ ] The level meter in the app tracks real input.
-- [ ] Killing the service unloads the sink; it does not accumulate on restart.
+Phone microphone capture and virtual microphone routing were removed in favor of a focused camera-only pipeline.
 
 ---
 
@@ -250,7 +233,7 @@ ring buffer; `scripts/doctor.sh` for one-shot environment checks.
 
 **Acceptance criteria**
 
-- [ ] `doctor.sh` detects each of: missing `iproxy`, unloaded module, missing sink, unpaired device, app not running — one actionable line each.
+- [ ] `doctor.sh` detects each of: missing `iproxy`, unloaded module, unpaired device, app not running — one actionable line each.
 - [ ] Thermal `serious` triggers automatic quality reduction and says so in the UI.
 - [ ] Telemetry costs under 1% CPU.
 
@@ -264,8 +247,6 @@ mitigated, not solved.
 **Mitigations**
 
 - `isIdleTimerDisabled = true` while streaming — the screen never auto-locks.
-- `UIBackgroundModes: ["audio"]` with an active audio session buys real background
-  time when the mic is enabled.
 - On `willResignActive`, warn on-screen and keep serving as long as iOS allows.
 - On resume, restart the server automatically and re-announce readiness.
 - The desktop shows the placeholder feed instead of dropping the device.
@@ -290,7 +271,7 @@ Bearer token, loopback-only Host check, no media on disk. Full posture in
 - [ ] Requests without a valid token get `401`, except `/health`.
 - [ ] The token is regenerable from the app; the desktop reconnects with the new one.
 - [ ] The token is never logged.
-- [ ] No frame or audio buffer is ever written to disk.
+- [ ] No video frame is ever written to disk.
 - [ ] The desktop API refuses to bind anything but `127.0.0.1`.
 
 ---

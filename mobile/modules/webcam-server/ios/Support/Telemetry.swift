@@ -16,7 +16,6 @@ final class Telemetry {
   private(set) var droppedFrames = 0
   private(set) var droppedSegments = 0
   private(set) var clients = 0
-  private(set) var audioLevel: Float = 0
 
   private init() {
     // UIKit must be touched on the main thread. Enable battery monitoring once,
@@ -51,7 +50,6 @@ final class Telemetry {
   func recordDroppedFrame() { queue.async { self.droppedFrames += 1 } }
   func recordDroppedSegment() { queue.async { self.droppedSegments += 1 } }
   func setClients(_ n: Int) { queue.async { self.clients = n } }
-  func setAudioLevel(_ level: Float) { queue.async { self.audioLevel = level } }
 
   func reset() {
     queue.async {
@@ -95,7 +93,6 @@ final class Telemetry {
         "thermalState": thermalState,
         "battery": cachedBattery,
         "clients": clients,
-        "audioLevel": Double(audioLevel),
       ]
     }
   }

@@ -3,7 +3,7 @@ import { TelemetryPanel, LogViewer } from '@/features/diagnostics';
 
 export default function Diagnostics() {
   return (
-    <Screen>
+    <Screen title="Diagnostics" showBack>
       <TelemetryPanel />
       <LogViewer />
     </Screen>

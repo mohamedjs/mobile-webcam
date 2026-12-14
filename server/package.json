@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@mobile-webcam/shared": "*",
+    "@mobile-webcam/licensing": "*",
     "fastify": "^5.0.0",
     "@fastify/websocket": "^11.0.0",
     "@fastify/static": "^8.0.0",

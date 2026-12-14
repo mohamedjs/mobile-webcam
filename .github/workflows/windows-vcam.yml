@@ -1,0 +1,69 @@
+name: Windows Virtual Camera & Installer
+
+on:
+  push:
+    paths:
+      - 'windows/WebcamoVCam/**'
+      - 'desktop/build/windows/**'
+      - 'desktop/scripts/after-pack.js'
+      - 'desktop/package.json'
+      - '.github/workflows/windows-vcam.yml'
+  pull_request:
+    paths:
+      - 'windows/WebcamoVCam/**'
+      - 'desktop/build/windows/**'
+      - 'desktop/package.json'
+  workflow_dispatch:
+
+jobs:
+  build-vcam-and-nsis:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configure & compile WebcamoVCam.dll (MSVC C++20)
+        shell: pwsh
+        run: |
+          cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -A x64
+          cmake --build windows/WebcamoVCam/build --config Release
+          Get-Item windows/WebcamoVCam/build/Release/WebcamoVCam.dll
+          Get-Item windows/WebcamoVCam/build/Release/webcamo-vcam-ctl.exe
+
+      - name: Verify per-user COM registration (regsvr32 HKCU)
+        shell: pwsh
+        run: |
+          $dll = (Resolve-Path windows/WebcamoVCam/build/Release/WebcamoVCam.dll).Path
+          $p = Start-Process -FilePath regsvr32.exe -ArgumentList "/s","/n","/i:user","`"$dll`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "regsvr32 register failed with exit $($p.ExitCode)" }
+          $key = "HKCU:\Software\Classes\CLSID\{9B4A2F7E-3C81-4D5A-A6E2-71C8F0B43E91}\InprocServer32"
+          if (-not (Test-Path $key)) { throw "Expected HKCU CLSID registration key missing" }
+          $u = Start-Process -FilePath regsvr32.exe -ArgumentList "/s","/u","/n","/i:user","`"$dll`"" -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "regsvr32 unregister failed with exit $($u.ExitCode)" }
+
+      - name: Build server bundle
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Electron NSIS installer with embedded WebcamoVCam.dll
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          WEBCAMO_REQUIRE_WIN_VCAM: '1'
+        run: |
+          npm ci
+          npm run dist -- --win nsis --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webcamo-windows-vcam-installer
+          if-no-files-found: error
+          path: |
+            windows/WebcamoVCam/build/Release/WebcamoVCam.dll
+            windows/WebcamoVCam/build/Release/webcamo-vcam-ctl.exe
+            desktop/release/Webcamo-Setup-*.exe

@@ -30,13 +30,6 @@ data class LockableSettings(
   var locked: Boolean = false
 )
 
-data class AudioSettings(
-  var enabled: Boolean = true,
-  var sampleRate: Int = 48000,
-  var channels: Int = 1,
-  var bitrate: Int = 128000
-)
-
 data class Settings(
   var lens: String = "back-wide",
   var resolution: Resolution = Resolution(1920, 1080),
@@ -53,8 +46,7 @@ data class Settings(
   var lockLens: Boolean = false,
   var exposure: ExposureSettings = ExposureSettings(),
   var focus: LockableSettings = LockableSettings(),
-  var whiteBalance: LockableSettings = LockableSettings(),
-  var audio: AudioSettings = AudioSettings()
+  var whiteBalance: LockableSettings = LockableSettings()
 ) {
   /**
    * Lens, resolution, fps and bitrate are baked into the camera session / the
@@ -75,8 +67,7 @@ data class Settings(
     blurFallback = blurFallback.copy(),
     exposure = exposure.copy(),
     focus = focus.copy(),
-    whiteBalance = whiteBalance.copy(),
-    audio = audio.copy()
+    whiteBalance = whiteBalance.copy()
   )
 
   fun toMap(): Map<String, Any> {
@@ -96,13 +87,7 @@ data class Settings(
       "lockLens" to lockLens,
       "exposure" to mapOf("mode" to exposure.mode, "bias" to exposure.bias, "locked" to exposure.locked),
       "focus" to mapOf("mode" to focus.mode, "locked" to focus.locked),
-      "whiteBalance" to mapOf("mode" to whiteBalance.mode, "locked" to whiteBalance.locked),
-      "audio" to mapOf(
-        "enabled" to audio.enabled,
-        "sampleRate" to audio.sampleRate,
-        "channels" to audio.channels,
-        "bitrate" to audio.bitrate
-      )
+      "whiteBalance" to mapOf("mode" to whiteBalance.mode, "locked" to whiteBalance.locked)
     )
   }
 

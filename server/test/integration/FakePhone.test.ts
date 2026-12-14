@@ -41,7 +41,6 @@ class FakePhone {
     ...DEFAULT_SETTINGS,
     resolution: { width: 320, height: 240 },
     fps: 15,
-    audio: { ...DEFAULT_SETTINGS.audio, enabled: false },
   });
   streaming = true;
   /** Stop writing bytes but keep the socket open (a frozen phone). */
@@ -70,7 +69,6 @@ class FakePhone {
       },
       stabilization: ['off'],
       hdr: false,
-      audio: { supported: false, sampleRates: [48000], maxChannels: 1 },
     };
   }
 
@@ -104,7 +102,7 @@ class FakePhone {
     if (req.method === 'GET' && url === '/telemetry') {
       return json(200, {
         fps: 15, bitrate: 1_000_000, droppedFrames: 0, droppedSegments: 0,
-        thermalState: 'nominal', battery: 1, clients: this.#streams.size, audioLevel: 0,
+        thermalState: 'nominal', battery: 1, clients: this.#streams.size,
       });
     }
     if (req.method === 'PATCH' && url === '/settings') {
@@ -175,11 +173,9 @@ const video = {
   async actualFormat() { return null; },
   async pinCaps() {},
 };
-const audio = { sinkName: 'test', monitorSource: 'test.monitor', async ensure() {}, async release() {} };
-
 const pipeline = new PipelineModule({
   log, bus, config: config as never, tunnel: tunnel as never, control,
-  video: video as never, audio: audio as never, outputPlatform: 'win32',
+  video: video as never, outputPlatform: 'win32',
 });
 
 const errors: string[] = [];

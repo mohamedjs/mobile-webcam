@@ -214,13 +214,6 @@ class Routes(
         if (w.has("locked")) settings.whiteBalance.locked = w.getBoolean("locked")
         if (w.has("mode")) settings.whiteBalance.mode = w.getString("mode")
       }
-      patch.optJSONObject("audio")?.let { a ->
-        // Stored for when Android gets audio; the capabilities say unsupported.
-        if (a.has("enabled")) settings.audio.enabled = a.getBoolean("enabled")
-        if (a.has("sampleRate")) settings.audio.sampleRate = a.getInt("sampleRate")
-        if (a.has("channels")) settings.audio.channels = a.getInt("channels")
-        if (a.has("bitrate")) settings.audio.bitrate = a.getInt("bitrate")
-      }
 
       return null
     }

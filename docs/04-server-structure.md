@@ -102,11 +102,6 @@ server/
 │   │   │       ├── V4l2LoopbackAdapter.ts   # modprobe state, v4l2loopback-ctl
 │   │   │       └── DeviceProbe.ts           # find our device by card_label
 │   │   │
-│   │   ├── audio-device/
-│   │   │   ├── index.ts              # AudioDeviceModule
-│   │   │   ├── domain/VirtualMicrophone.ts
-│   │   │   └── infrastructure/PactlAdapter.ts   # load/unload null sink
-│   │   │
 │   │   ├── telemetry/
 │   │   │   ├── index.ts              # TelemetryModule
 │   │   │   ├── domain/Metrics.ts     # ring buffer, 300 samples
@@ -140,7 +135,6 @@ server/
 | `tunnel` | The `iproxy` process | `config` | `tunnel.opened`, `tunnel.closed`, `tunnel.failed` |
 | `device-control` | Phone settings + capabilities | `tunnel` | `phone.ready`, `phone.settings.changed`, `phone.protocol.mismatch` |
 | `video-device` | `/dev/videoN` lifecycle | `config` | `video.device.ready`, `video.device.lost` |
-| `audio-device` | The PipeWire null sink | `config` | `audio.sink.ready`, `audio.sink.lost` |
 | `pipeline` | **The state machine and the ffmpeg process** | all of the above | `pipeline.state.changed`, `pipeline.error` |
 | `telemetry` | Metrics ring buffer | `pipeline`, `device-control` | `telemetry.sample`, `telemetry.degraded` |
 | `api` | HTTP/WS surface on 47800 | all | — |
@@ -163,8 +157,6 @@ export type AppEvent =
   | { type: 'phone.protocol.mismatch'; expected: number; actual: number }
   | { type: 'video.device.ready';      path: string; label: string }
   | { type: 'video.device.lost';       path: string }
-  | { type: 'audio.sink.ready';        sinkName: string; moduleId: number }
-  | { type: 'audio.sink.lost';         sinkName: string }
   | { type: 'pipeline.state.changed';  from: PipelineState; to: PipelineState }
   | { type: 'pipeline.error';          code: string; message: string; fatal: boolean }
   | { type: 'telemetry.sample';        sample: MetricsSample }
@@ -180,15 +172,14 @@ Built by the pure function `FfmpegArgs.build(profile, settings, targets)`. It ha
 no side effects and is unit tested against fixtures — the single highest-value
 test in the server.
 
-**Primary profile (fMP4, video + audio):**
+**Primary profile (fMP4, video-only):**
 
 ```bash
 ffmpeg -hide_banner -loglevel warning -stats \
   -fflags +genpts -use_wallclock_as_timestamps 1 \
   -headers "Authorization: Bearer <TOKEN>\r\n" \
   -i "http://127.0.0.1:8080/stream.mp4" \
-  -map 0:v:0 -vf "format=yuv420p" -f v4l2 /dev/video9 \
-  -map 0:a:0 -f pulse -device "mobile_webcam_mic" "mobile_webcam"
+  -map 0:v:0 -an -vf "format=yuv420p" -f v4l2 /dev/video9
 ```
 
 **Fallback profile (MJPEG, video only):**
@@ -220,8 +211,8 @@ effort:
   carries **different codec parameters**. ffmpeg reconnecting on its own splices a
   fresh initialisation segment into one continuous output, producing exactly the
   corrupt-output failure the reconfiguration protocol exists to prevent.
-- Only `pipeline` can restart the **output** side — re-pinning the V4L2 caps and
-  re-establishing the audio target. ffmpeg reconnecting its input while the output
+- Only `pipeline` can restart the **output** side — re-pinning the V4L2 caps.
+  ffmpeg reconnecting its input while the output
   is stale leaves a half-configured pipeline.
 
 Therefore: ffmpeg exits on EOF, `pipeline` observes the exit, and `pipeline` decides
@@ -246,7 +237,7 @@ Bound to loopback only. Never `0.0.0.0`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/status` | Pipeline state, device, video/audio device paths |
+| `GET` | `/api/status` | Pipeline state, device, video device path |
 | `GET` | `/api/capabilities` | Cached from the phone |
 | `GET` | `/api/settings` | Current settings |
 | `PATCH` | `/api/settings` | Proxied to the phone; may trigger a restart |
@@ -264,15 +255,13 @@ Bound to loopback only. Never `0.0.0.0`.
 2. Build the logger.
 3. Construct modules via composition-root.
 4. video-device: ensure /dev/videoN exists with the right label and caps.
-5. audio-device: ensure the null sink exists.
-6. api: bind 127.0.0.1:47800.
-7. discovery: begin polling.
-8. Register shutdown handlers for SIGINT/SIGTERM.
-9. If config.autoStart: wait for phone.ready, then StartStream.
+5. api: bind 127.0.0.1:47800.
+6. discovery: begin polling.
+7. Register shutdown handlers for SIGINT/SIGTERM.
+8. If config.autoStart: wait for phone.ready, then StartStream.
 ```
 
-Graceful shutdown runs in reverse: stop ffmpeg, close the tunnel, unload the audio
-sink, close the API. **The v4l2loopback module is deliberately left loaded** —
+Graceful shutdown runs in reverse: stop ffmpeg, close the tunnel, close the API. **The v4l2loopback module is deliberately left loaded** —
 unloading it while an application holds the device wedges the kernel module.
 
 ## 9. Testing
@@ -280,7 +269,7 @@ unloading it while an application holds the device wedges the kernel module.
 | Level | Scope | Approach |
 |---|---|---|
 | Unit | `FfmpegArgs`, settings validation, state-machine transitions, backoff | Pure functions, no I/O. |
-| Integration | Modules against fake adapters | Fake `PhoneClient` serving a canned fMP4 fixture; fake `pactl`/`v4l2` adapters. |
+| Integration | Modules against fake adapters | Fake `PhoneClient` serving a canned fMP4 fixture; fake `v4l2` adapter. |
 | Contract | Wire schemas | The same Zod schemas validate mobile fixtures and server fixtures. |
 | Smoke | `scripts/doctor.sh` | Checks iproxy, module, sink, ffmpeg, device permissions and prints one actionable line per failure. |
 

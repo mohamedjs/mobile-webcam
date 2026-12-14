@@ -39,12 +39,6 @@ export const CapabilitiesSchema = z.object({
   cinematic: CinematicSupportSchema,
   stabilization: z.array(StabilizationSchema),
   hdr: z.boolean(),
-  audio: z.object({
-    /** false on phones that cannot capture audio yet (Android). Absent means true. */
-    supported: z.boolean().optional(),
-    sampleRates: z.array(z.number().int().positive()),
-    maxChannels: z.number().int().positive(),
-  }),
 });
 
 export type Lens = z.infer<typeof LensSchema>;

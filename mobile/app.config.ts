@@ -2,7 +2,7 @@ import type { ExpoConfig } from 'expo/config';
 
 /**
  * NOTE: this app CANNOT run in Expo Go. It opens a listening TCP socket and
- * drives camera and audio through custom native modules (Swift on iOS, Kotlin on Android).
+ * drives the camera through custom native modules (Swift on iOS, Kotlin on Android).
  * Use `expo prebuild` + an EAS/native development build.
  */
 const config: ExpoConfig = {
@@ -20,11 +20,8 @@ const config: ExpoConfig = {
     infoPlist: {
       NSCameraUsageDescription:
         'webcamo uses the camera to stream video to your computer over USB.',
-      NSMicrophoneUsageDescription:
-        'webcamo uses the microphone to stream audio to your computer over USB.',
       NSLocalNetworkUsageDescription:
         'webcamo runs a local server so your computer can read the camera over the USB cable.',
-      UIBackgroundModes: ['audio'],
       UIFileSharingEnabled: false,
       ITSAppUsesNonExemptEncryption: false,
     },
@@ -33,12 +30,10 @@ const config: ExpoConfig = {
     package: 'com.mobilewebcam.app',
     permissions: [
       'android.permission.CAMERA',
-      'android.permission.RECORD_AUDIO',
       'android.permission.INTERNET',
       'android.permission.WAKE_LOCK',
       'android.permission.FOREGROUND_SERVICE',
       'android.permission.FOREGROUND_SERVICE_CAMERA',
-      'android.permission.FOREGROUND_SERVICE_MICROPHONE',
     ],
   },
   plugins: [

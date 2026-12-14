@@ -17,13 +17,6 @@ export const WhiteBalanceSchema = z.object({
   locked: z.boolean(),
 });
 
-export const AudioSettingsSchema = z.object({
-  enabled: z.boolean(),
-  sampleRate: z.number().int().positive(),
-  channels: z.number().int().min(1).max(2),
-  bitrate: z.number().int().min(32_000).max(320_000),
-});
-
 export const SettingsSchema = z.object({
   lens: z.string().min(1),
   resolution: ResolutionSchema,
@@ -47,7 +40,6 @@ export const SettingsSchema = z.object({
   exposure: ExposureSchema,
   focus: FocusSchema,
   whiteBalance: WhiteBalanceSchema,
-  audio: AudioSettingsSchema,
 });
 
 export const SettingsPatchSchema = SettingsSchema.deepPartial();
@@ -73,7 +65,6 @@ export const DEFAULT_SETTINGS: Settings = {
   exposure: { mode: 'auto', bias: 0, locked: false },
   focus: { mode: 'auto', locked: false },
   whiteBalance: { mode: 'auto', locked: false },
-  audio: { enabled: true, sampleRate: 48_000, channels: 1, bitrate: 128_000 },
 };
 
 /** Default bitrate for a resolution, used when the user has not overridden it. */
@@ -187,18 +178,6 @@ export function validateAgainstCapabilities(
 
   if (patch.hdr === true && !caps.hdr) {
     issues.push({ field: 'hdr', message: 'Device does not support HDR' });
-  }
-
-  if (patch.audio?.enabled === true && caps.audio.supported === false) {
-    issues.push({ field: 'audio.enabled', message: 'This phone cannot stream audio yet' });
-  }
-
-  if (patch.audio?.sampleRate !== undefined && !caps.audio.sampleRates.includes(patch.audio.sampleRate)) {
-    issues.push({ field: 'audio.sampleRate', message: `Unsupported sample rate ${patch.audio.sampleRate}` });
-  }
-
-  if (patch.audio?.channels !== undefined && patch.audio.channels > caps.audio.maxChannels) {
-    issues.push({ field: 'audio.channels', message: `Device supports at most ${caps.audio.maxChannels} channels` });
   }
 
   return issues;

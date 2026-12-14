@@ -4,214 +4,2618 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Webcamo</title>
-<script src="./tailwind.js"></script>
-<script>
-  // Vendored Tailwind: the control UI has to work with no internet, since the
-  // whole point of the project is a cable and no cloud.
-  tailwind.config = { darkMode: 'class' };
-</script>
 <style>
-  input[type=range]{-webkit-appearance:none;height:4px;border-radius:2px;background:#3f3f46}
-  html:not(.dark) input[type=range]{background:#d4d4d8}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#3b82f6;cursor:pointer}
-  input[type=range]:disabled{opacity:.4}
+  /* ── Design Tokens (1:1 mirror of docs/design/tokens.json) ─────────── */
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --radius-pill: 9999px;
+
+    --ease-std: cubic-bezier(0.2, 0, 0, 1);
+    --ease-exp: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Light ("Frosted Studio") */
+    --bg-canvas: #EEF0F4;
+    --bg-stage: #121418;
+    --bg-elevated: #FFFFFF;
+    --glass-surface: rgba(255, 255, 255, 0.68);
+    --glass-elevated: rgba(255, 255, 255, 0.86);
+    --glass-hud: rgba(14, 16, 20, 0.62);
+    --glass-sheet: rgba(248, 249, 251, 0.92);
+    --glass-input: rgba(15, 17, 22, 0.055);
+    --glass-hover: rgba(15, 17, 22, 0.085);
+    --glass-stroke: rgba(15, 17, 22, 0.09);
+    --glass-stroke-strong: rgba(15, 17, 22, 0.16);
+    --glass-specular: rgba(255, 255, 255, 0.80);
+
+    --text-primary: #111318;
+    --text-secondary: #525866;
+    --text-tertiary: #7E8594;
+    --text-on-accent: #FFFFFF;
+
+    --accent: #C48300;
+    --accent-hover: #A97000;
+    --accent-subtle: rgba(196, 131, 0, 0.12);
+    --accent-stroke: rgba(196, 131, 0, 0.34);
+
+    --sem-live: #D93025;
+    --sem-ok: #1F9D45;
+    --sem-ok-subtle: rgba(31, 157, 69, 0.12);
+    --sem-warn: #C97A00;
+    --sem-warn-subtle: rgba(201, 122, 0, 0.12);
+    --sem-danger: #D93025;
+    --sem-danger-subtle: rgba(217, 48, 37, 0.12);
+
+    --shadow-sm: 0 1px 2px rgba(15, 17, 22, 0.05), inset 0 1px 0 var(--glass-specular);
+    --shadow-md: 0 8px 24px rgba(15, 17, 22, 0.08), inset 0 1px 0 var(--glass-specular);
+    --shadow-hud: 0 10px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --shadow-lg: 0 24px 56px rgba(15, 17, 22, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  html.dark {
+    /* Dark ("Obsidian Glass") */
+    --bg-canvas: #090A0D;
+    --bg-stage: #0E1014;
+    --bg-elevated: #15181E;
+    --glass-surface: rgba(22, 24, 30, 0.62);
+    --glass-elevated: rgba(32, 35, 43, 0.74);
+    --glass-hud: rgba(12, 14, 18, 0.58);
+    --glass-sheet: rgba(18, 20, 26, 0.88);
+    --glass-input: rgba(255, 255, 255, 0.055);
+    --glass-hover: rgba(255, 255, 255, 0.095);
+    --glass-stroke: rgba(255, 255, 255, 0.085);
+    --glass-stroke-strong: rgba(255, 255, 255, 0.16);
+    --glass-specular: rgba(255, 255, 255, 0.10);
+
+    --text-primary: #F4F5F7;
+    --text-secondary: #9CA3AF;
+    --text-tertiary: #666D7A;
+    --text-on-accent: #090A0D;
+
+    --accent: #F0A500;
+    --accent-hover: #FFB619;
+    --accent-subtle: rgba(240, 165, 0, 0.14);
+    --accent-stroke: rgba(240, 165, 0, 0.36);
+
+    --sem-live: #FF453A;
+    --sem-ok: #32D74B;
+    --sem-ok-subtle: rgba(50, 215, 75, 0.14);
+    --sem-warn: #FF9F0A;
+    --sem-warn-subtle: rgba(255, 159, 10, 0.14);
+    --sem-danger: #FF453A;
+    --sem-danger-subtle: rgba(255, 69, 58, 0.14);
+
+    --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 var(--glass-specular);
+    --shadow-hud: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.13);
+  }
+
+  /* ── Base Reset ─────────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--text-primary);
+    background: var(--bg-canvas);
+    background-image:
+      radial-gradient(1200px 640px at 72% -8%, rgba(255, 255, 255, 0.032), transparent 65%),
+      radial-gradient(900px 520px at 12% 105%, rgba(240, 165, 0, 0.025), transparent 60%);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    user-select: none;
+  }
+  html:not(.dark) body {
+    background-image:
+      radial-gradient(1100px 600px at 78% -10%, rgba(255, 255, 255, 0.85), transparent 65%),
+      radial-gradient(900px 520px at 10% 100%, rgba(196, 131, 0, 0.05), transparent 60%);
+  }
+
+  button, input, select { font-family: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; padding: 0; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+  /* Subtle scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--glass-stroke-strong); border-radius: 99px; }
+
+  /* ── App Shell ──────────────────────────────────────────────────────── */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── Top Glass Bar (52px) ───────────────────────────────────────────── */
+  .topbar {
+    height: 52px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    background: var(--glass-surface);
+    backdrop-filter: blur(24px) saturate(165%);
+    -webkit-backdrop-filter: blur(24px) saturate(165%);
+    border-bottom: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-sm);
+    z-index: 30;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding-inline-end: 12px;
+    border-inline-end: 1px solid var(--glass-stroke);
+  }
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    background: var(--glass-elevated);
+    border: 1px solid var(--glass-stroke-strong);
+    box-shadow: var(--shadow-sm);
+    color: var(--accent);
+  }
+  .brand-name {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .device-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    transition: background 120ms var(--ease-std), border-color 120ms var(--ease-std);
+    max-width: 280px;
+  }
+  .device-pill:hover {
+    background: var(--glass-hover);
+    border-color: var(--glass-stroke-strong);
+  }
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--text-tertiary);
+  }
+  .status-dot.ok { background: var(--sem-ok); box-shadow: 0 0 0 3px var(--sem-ok-subtle); }
+  .status-dot.warn { background: var(--sem-warn); box-shadow: 0 0 0 3px var(--sem-warn-subtle); }
+  .status-dot.danger { background: var(--sem-danger); box-shadow: 0 0 0 3px var(--sem-danger-subtle); }
+  .status-dot.live {
+    background: var(--sem-live);
+    animation: tally-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes tally-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  .platform-chip {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--glass-elevated);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-secondary);
+  }
+  .device-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .state-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+  }
+  .state-pill.streaming { background: var(--sem-ok-subtle); color: var(--sem-ok); border-color: rgba(50,215,75,0.25); }
+  .state-pill.ready     { background: var(--sem-warn-subtle); color: var(--sem-warn); border-color: rgba(255,159,10,0.25); }
+  .state-pill.offline   { background: var(--glass-input); color: var(--text-secondary); border-color: var(--glass-stroke); }
+  .state-pill.degraded  { background: var(--sem-warn-subtle); color: var(--sem-warn); border-color: rgba(255,159,10,0.3); }
+
+  .topbar-right {
+    margin-inline-start: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hud-readout {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-inline-end: 8px;
+    border-inline-end: 1px solid var(--glass-stroke);
+    line-height: 1.15;
+  }
+  .hud-res { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+  .hud-fps { font-size: 10px; color: var(--text-secondary); }
+
+  /* ── Buttons & Badges ───────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    transition: background 120ms var(--ease-std), border-color 120ms var(--ease-std), transform 120ms var(--ease-std), opacity 120ms var(--ease-std);
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--text-on-accent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.24);
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  .btn-glass {
+    background: var(--glass-input);
+    color: var(--text-primary);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-sm);
+  }
+  .btn-glass:hover { background: var(--glass-hover); border-color: var(--glass-stroke-strong); }
+
+  .btn-danger-soft {
+    background: var(--sem-danger-subtle);
+    color: var(--sem-danger);
+    border: 1px solid rgba(255, 69, 58, 0.28);
+  }
+  .btn-danger-soft:hover { background: rgba(255, 69, 58, 0.22); }
+
+  .btn-icon {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-secondary);
+    transition: all 120ms var(--ease-std);
+  }
+  .btn-icon:hover { background: var(--glass-hover); color: var(--text-primary); border-color: var(--glass-stroke-strong); }
+  .btn-icon.active { background: var(--accent-subtle); color: var(--accent); border-color: var(--accent-stroke); }
+
+  .pro-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: var(--radius-xs);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: var(--accent-subtle);
+    color: var(--accent);
+    border: 1px solid var(--accent-stroke);
+  }
+  .pro-badge.unlocked {
+    background: var(--sem-ok-subtle);
+    color: var(--sem-ok);
+    border-color: rgba(50,215,75,0.3);
+  }
+
+  .plan-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-subtle);
+    border: 1px solid var(--accent-stroke);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    transition: all 120ms var(--ease-std);
+  }
+  .plan-btn:hover { background: rgba(240, 165, 0, 0.22); }
+  .plan-btn.is-pro {
+    background: var(--sem-ok-subtle);
+    border-color: rgba(50,215,75,0.32);
+    color: var(--sem-ok);
+  }
+
+  /* ── Workspace Body ─────────────────────────────────────────────────── */
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ── Left Inspector Sidebar (336px) ─────────────────────────────────── */
+  .sidebar {
+    width: 336px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--glass-surface);
+    backdrop-filter: blur(24px) saturate(165%);
+    -webkit-backdrop-filter: blur(24px) saturate(165%);
+    border-inline-end: 1px solid var(--glass-stroke);
+    min-height: 0;
+  }
+
+  .sidebar-tabs {
+    padding: 12px 12px 8px;
+    flex-shrink: 0;
+  }
+
+  .segmented {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+  }
+  .seg-btn {
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: all 150ms var(--ease-exp);
+  }
+  .seg-btn:hover { color: var(--text-primary); }
+  .seg-btn.active {
+    background: var(--glass-elevated);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--glass-stroke);
+  }
+  .seg-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 6px;
+  }
+  .section-title {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .glass-card {
+    background: var(--glass-elevated);
+    border: 1px solid var(--glass-stroke);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .control-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .control-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .control-label-strong {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .control-val {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  /* Native select fallback + styled select */
+  .glass-select {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 120ms var(--ease-std);
+  }
+  .glass-select:focus { border-color: var(--accent-stroke); }
+  .glass-select option { background: var(--bg-elevated); color: var(--text-primary); }
+
+  /* Chip grid (Lens, Resolution, FPS, Presets, LUTs) */
+  .chip-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .chip-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .chip-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+  .chip {
+    height: 30px;
+    padding: 0 9px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: all 120ms var(--ease-std);
+  }
+  .chip:hover { background: var(--glass-hover); color: var(--text-primary); border-color: var(--glass-stroke-strong); }
+  .chip.active {
+    background: var(--accent-subtle);
+    color: var(--accent);
+    border-color: var(--accent-stroke);
+    font-weight: 600;
+  }
+  .chip-lock {
+    font-size: 8.5px;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--accent);
+    opacity: 0.9;
+  }
+
+  /* LUT Swatch Cards */
+  .lut-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .lut-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 500;
+    text-align: start;
+    transition: all 120ms var(--ease-std);
+  }
+  .lut-chip:hover { background: var(--glass-hover); color: var(--text-primary); }
+  .lut-chip.active {
+    background: var(--accent-subtle);
+    border-color: var(--accent-stroke);
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+  .lut-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+
+  /* Precision Range Slider */
+  input[type="range"].glass-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--glass-input);
+    outline: none;
+    cursor: pointer;
+    position: relative;
+  }
+  input[type="range"].glass-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #F4F5F7;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    transition: transform 120ms var(--ease-std), box-shadow 120ms var(--ease-std);
+  }
+  html:not(.dark) input[type="range"].glass-range::-webkit-slider-thumb {
+    background: #FFFFFF;
+    border-color: rgba(15, 17, 22, 0.22);
+    box-shadow: 0 1px 3px rgba(15, 17, 22, 0.24);
+  }
+  input[type="range"].glass-range:hover::-webkit-slider-thumb {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 4px var(--accent-subtle), 0 1px 4px rgba(0,0,0,0.45);
+  }
+  input[type="range"].glass-range:disabled { opacity: 0.38; cursor: not-allowed; }
+
+  /* Tactile Glass Toggle Switch */
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid var(--glass-stroke);
+    transition: background 140ms var(--ease-std), border-color 140ms var(--ease-std);
+    cursor: pointer;
+  }
+  html:not(.dark) .switch-track { background: rgba(15, 17, 22, 0.14); }
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform 140ms var(--ease-exp);
+  }
+  .switch input:checked + .switch-track {
+    background: var(--accent);
+    border-color: transparent;
+  }
+  .switch input:checked + .switch-track::after {
+    transform: translateX(16px);
+  }
+  .switch input:disabled + .switch-track { opacity: 0.35; cursor: not-allowed; }
+
+  .divider {
+    height: 1px;
+    background: var(--glass-stroke);
+    margin: 2px 0;
+  }
+
+  .notice-banner {
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--accent-subtle);
+    border: 1px solid var(--accent-stroke);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .notice-banner p {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-primary);
+  }
+
+  .code-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+  }
+  .code-box code {
+    flex: 1;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    user-select: all;
+  }
+
+  /* ── Main Camera Stage (Right) ──────────────────────────────────────── */
+  .stage-column {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px 14px;
+    gap: 12px;
+  }
+
+  .viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    border-radius: var(--radius-xl);
+    background: var(--bg-stage);
+    border: 1px solid var(--glass-stroke-strong);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: crosshair;
+  }
+
+  .viewport-media-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #preview-vid, #preview, #preview-canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: filter 160ms var(--ease-std), transform 200ms var(--ease-exp);
+  }
+
+  /* Studio Lighting / Vignette / AI Blur optical overlays */
+  .studio-light-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms var(--ease-std);
+    background:
+      radial-gradient(ellipse 68% 72% at 50% 42%, rgba(255, 248, 232, 0.18) 0%, rgba(255, 248, 232, 0.04) 48%, rgba(5, 6, 10, 0.58) 100%);
+  }
+  .studio-blur-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms var(--ease-std);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    mask-image: radial-gradient(ellipse 36% 52% at 50% 48%, transparent 56%, black 92%);
+    -webkit-mask-image: radial-gradient(ellipse 36% 52% at 50% 48%, transparent 56%, black 92%);
+  }
+
+  /* Rule of thirds grid */
+  .thirds-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms var(--ease-std);
+    background-image:
+      linear-gradient(to right, transparent 33.2%, rgba(255,255,255,0.16) 33.3%, transparent 33.4%, transparent 66.5%, rgba(255,255,255,0.16) 66.6%, transparent 66.7%),
+      linear-gradient(to bottom, transparent 33.2%, rgba(255,255,255,0.16) 33.3%, transparent 33.4%, transparent 66.5%, rgba(255,255,255,0.16) 66.6%, transparent 66.7%);
+  }
+  .thirds-grid.show { opacity: 1; }
+
+  /* Focus Reticle */
+  .focus-reticle {
+    position: absolute;
+    width: 68px;
+    height: 68px;
+    margin-left: -34px;
+    margin-top: -34px;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(1.22);
+    transition: opacity 180ms var(--ease-std), transform 220ms var(--ease-exp);
+    z-index: 15;
+  }
+  .focus-reticle.active { opacity: 1; transform: scale(1); }
+  .focus-reticle::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1.5px solid var(--accent);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.45);
+  }
+  .focus-reticle-tag {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    background: rgba(10, 11, 14, 0.72);
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  /* Floating Glass HUD over Live Video */
+  .hud-pill {
+    background: var(--glass-hud);
+    backdrop-filter: blur(20px) saturate(155%);
+    -webkit-backdrop-filter: blur(20px) saturate(155%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: var(--shadow-hud);
+    color: #F4F5F7;
+  }
+
+  .hud-top-left {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  [dir="rtl"] .hud-top-left { left: auto; right: 14px; }
+  .hud-sep { width: 1px; height: 12px; background: rgba(255,255,255,0.18); }
+
+  .hud-top-right {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  [dir="rtl"] .hud-top-right { right: auto; left: 14px; }
+  .hud-btn {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #F4F5F7;
+    transition: background 120ms var(--ease-std), border-color 120ms var(--ease-std);
+  }
+  .hud-btn:hover { background: rgba(255, 255, 255, 0.14); }
+  .hud-btn.active { border-color: var(--accent-stroke); color: var(--accent); }
+
+  /* Floating Bottom Camera Dock */
+  .hud-bottom-stack {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 28px);
+  }
+
+  .preview-countdown-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 38px;
+    padding: 0 8px 0 10px;
+    border-radius: var(--radius-pill);
+    border-color: var(--accent-stroke);
+    animation: slide-up 240ms var(--ease-exp);
+  }
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .countdown-ring {
+    width: 22px;
+    height: 22px;
+    transform: rotate(-90deg);
+    flex-shrink: 0;
+  }
+  .countdown-ring circle {
+    fill: none;
+    stroke-width: 2.5;
+  }
+  .countdown-ring .ring-bg { stroke: rgba(255, 255, 255, 0.16); }
+  .countdown-ring .ring-fg {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 250ms linear;
+  }
+  .countdown-text {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #F4F5F7;
+    white-space: nowrap;
+  }
+  .countdown-text strong { color: var(--accent); font-family: var(--font-mono); }
+
+  .hud-dock {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 38px;
+    padding: 4px 6px;
+    border-radius: var(--radius-pill);
+  }
+  .lens-dot-btn {
+    min-width: 34px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(244, 245, 247, 0.78);
+    transition: all 120ms var(--ease-std);
+  }
+  .lens-dot-btn:hover { background: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
+  .lens-dot-btn.active {
+    background: var(--accent);
+    color: #090A0D;
+  }
+
+  .dock-action {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 500;
+    color: rgba(244, 245, 247, 0.82);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 120ms var(--ease-std);
+  }
+  .dock-action:hover { background: rgba(255,255,255,0.12); color: #FFFFFF; }
+  .dock-action.active { background: rgba(240,165,0,0.22); color: var(--accent); }
+
+  /* Preview Off Empty State */
+  .preview-empty {
+    position: relative;
+    z-index: 10;
+    max-width: 380px;
+    padding: 24px 28px;
+    border-radius: var(--radius-lg);
+    background: rgba(18, 20, 26, 0.72);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    text-align: center;
+    color: #F4F5F7;
+  }
+  .preview-empty-icon {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 12px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    color: var(--accent);
+  }
+  .preview-empty h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+  .preview-empty p { margin: 0 0 16px; font-size: 12px; line-height: 1.5; color: #9CA3AF; }
+  .preview-empty-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+
+  /* ── Telemetry Strip (6 glass cards) ────────────────────────────────── */
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .metric-card {
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--glass-surface);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .metric-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .metric-value {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Compact Events Strip ───────────────────────────────────────────── */
+  .events-bar {
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: var(--glass-surface);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .events-head {
+    height: 30px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .events-head:hover { background: var(--glass-input); }
+  .events-latest {
+    flex: 1;
+    margin: 0 12px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #events {
+    margin: 0;
+    padding: 6px 12px 10px;
+    max-height: 84px;
+    overflow-y: auto;
+    border-top: 1px solid var(--glass-stroke);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+  }
+
+  /* ── Glass Modal Sheets (Upgrade & Settings) ────────────────────────── */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(6, 7, 10, 0.56);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fade-in 180ms var(--ease-std);
+  }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal-sheet {
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    border-radius: var(--radius-xl);
+    background: var(--glass-sheet);
+    backdrop-filter: blur(40px) saturate(180%);
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    border: 1px solid var(--glass-stroke-strong);
+    box-shadow: var(--shadow-lg);
+    padding: 24px;
+    animation: sheet-in 260ms var(--ease-exp);
+  }
+  @keyframes sheet-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.985); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .modal-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+  .modal-sub {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+
+  .tier-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .tier-col {
+    padding: 14px;
+    border-radius: var(--radius-md);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tier-col.pro-col {
+    background: linear-gradient(180deg, rgba(240, 165, 0, 0.10) 0%, rgba(240, 165, 0, 0.03) 100%);
+    border-color: var(--accent-stroke);
+  }
+  .tier-name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .tier-price {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .tier-price span {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+  .tier-list {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .tier-list li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .tier-list svg { flex-shrink: 0; color: var(--accent); }
+  .tier-col:not(.pro-col) .tier-list svg { color: var(--sem-ok); }
+
+  .license-input-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .glass-input {
+    flex: 1;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+  }
+  .glass-input:focus { border-color: var(--accent-stroke); }
+
+  .settings-group {
+    padding: 11px 14px;
+    border-radius: var(--radius-md);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-bottom: 10px;
+  }
+  .settings-group-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    margin: 0 0 2px;
+  }
+  .diag-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+  }
+  .diag-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  #modal-settings .modal-sheet {
+    max-width: 640px;
+    padding: 16px 20px;
+  }
+  #modal-settings .modal-header {
+    margin-bottom: 10px;
+  }
+  #modal-settings .modal-title {
+    font-size: 17px;
+  }
+  #modal-settings .modal-sub {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  #modal-settings .settings-group {
+    padding: 9px 12px;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  #modal-settings .glass-input,
+  #modal-settings #btn-save-token {
+    height: 30px !important;
+  }
+  #panel-pro .glass-card {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  #panel-pro {
+    gap: 10px !important;
+  }
+  #panel-pro .notice-banner {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  @media (max-width: 960px) {
+    .sidebar { width: 292px; }
+    .telemetry-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
 </style>
 </head>
-<body class="bg-zinc-100 text-zinc-900 dark:bg-[#0b0b0d] dark:text-zinc-100 antialiased">
+<body>
 
-<div class="flex h-screen flex-col">
+<div class="app-shell">
 
-  <!-- ── top bar ─────────────────────────────────────────────────────── -->
-  <header class="flex shrink-0 items-center gap-3 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
-    <div>
-      <div class="text-sm font-semibold leading-tight">Webcamo</div>
-      <div class="flex items-center gap-1.5">
-        <span id="badge-platform" class="hidden rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-600 dark:text-blue-400"></span>
-        <div id="device-name" class="text-[11px] leading-tight text-zinc-500">no device</div>
+  <!-- ── Top Glass Bar ────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="3.2"/>
+          <line x1="12" y1="3" x2="12" y2="6.2"/>
+          <line x1="19.8" y1="7.5" x2="17" y2="9.1"/>
+          <line x1="19.8" y1="16.5" x2="17" y2="14.9"/>
+          <line x1="12" y1="21" x2="12" y2="17.8"/>
+          <line x1="4.2" y1="16.5" x2="7" y2="14.9"/>
+          <line x1="4.2" y1="7.5" x2="7" y2="9.1"/>
+        </svg>
       </div>
+      <span class="brand-name">Webcamo</span>
     </div>
 
-    <span id="pill-state" class="rounded-full px-2.5 py-1 text-[11px] font-medium">—</span>
-    <span id="pill-degraded" class="hidden rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">degraded</span>
+    <button id="btn-devices" class="device-pill" title="Connection &amp; devices">
+      <span id="device-dot" class="status-dot"></span>
+      <svg id="transport-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-secondary);flex-shrink:0">
+        <path d="M12 2v14"/><path d="m8 6 4-4 4 4"/><circle cx="12" cy="19" r="3"/>
+      </svg>
+      <span id="badge-platform" class="platform-chip hidden"></span>
+      <span id="device-name" class="device-label" data-i18n="noDevice">No device connected</span>
+    </button>
 
-    <!-- The numbers people actually trust: measured, not requested. -->
-    <div class="ml-auto flex items-center gap-4 text-right">
-      <div>
-        <div id="hud-res" class="text-xs font-semibold tabular-nums">—</div>
-        <div id="hud-fps" class="text-[11px] leading-tight text-zinc-500 tabular-nums">— fps</div>
+    <span id="pill-state" class="state-pill offline">NO_DEVICE</span>
+    <span id="pill-degraded" class="state-pill degraded hidden" data-i18n="degraded">Thermal Cap</span>
+
+    <div class="topbar-right">
+      <div class="hud-readout">
+        <div id="hud-res" class="hud-res mono">—</div>
+        <div id="hud-fps" class="hud-fps mono">— fps</div>
       </div>
-      <button id="btn-start" class="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-500">Start</button>
-      <button id="btn-stop"  class="rounded-lg bg-zinc-200 px-3.5 py-1.5 text-xs font-semibold hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700">Stop</button>
-      <button id="btn-lang"  class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs dark:border-zinc-700" title="Toggle language">AR</button>
-      <button id="btn-theme" class="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs dark:border-zinc-700" title="Light / dark">◐</button>
+
+      <button id="btn-plan" class="plan-btn" title="Webcamo Pro — $30 One-Time">
+        <span id="plan-dot" class="status-dot warn" style="width:6px;height:6px;display:none"></span>
+        <svg id="plan-star" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+        </svg>
+        <span id="plan-label" data-i18n="unlockProShort">Unlock Pro · $30</span>
+      </button>
+
+      <button id="btn-start" class="btn btn-primary" data-i18n="start">Start</button>
+      <button id="btn-stop" class="btn btn-glass" data-i18n="stop">Stop</button>
+
+      <button id="btn-settings" class="btn-icon" title="Settings &amp; diagnostics" aria-label="Settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+      </button>
+
+      <button id="btn-lang" class="btn-icon mono" style="font-size:10.5px;font-weight:700;width:32px" title="Toggle English / Arabic">AR</button>
+
+      <button id="btn-theme" class="btn-icon" title="Switch light / dark theme" aria-label="Theme">
+        <svg id="icon-theme-sun" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+        </svg>
+        <svg id="icon-theme-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+      </button>
     </div>
   </header>
 
-  <div class="flex min-h-0 flex-1">
+  <!-- ── Main Workspace ───────────────────────────────────────────────── -->
+  <div class="workspace">
 
-    <!-- ── left: every control ───────────────────────────────────────── -->
-    <aside class="w-[320px] shrink-0 overflow-y-auto border-r border-zinc-200 p-3 dark:border-zinc-800">
-
-      <section class="mb-4">
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Camera</h2>
-        <div class="space-y-3 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <label class="block">
-            <span class="mb-1 block text-xs text-zinc-500">Lens</span>
-            <select id="c-lens" class="w-full rounded-lg border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"></select>
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-xs text-zinc-500">Resolution</span>
-            <select id="c-res" class="w-full rounded-lg border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"></select>
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-xs text-zinc-500">Frame rate</span>
-            <select id="c-fps" class="w-full rounded-lg border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"></select>
-          </label>
-          <label class="block">
-            <span class="mb-1 flex justify-between text-xs text-zinc-500"><span>Zoom</span><span id="v-zoom" class="tabular-nums">1.0×</span></span>
-            <input type="range" id="c-zoom" class="w-full" min="1" max="8" step="0.1" />
-          </label>
-          <label class="block">
-            <span class="mb-1 flex justify-between text-xs text-zinc-500"><span>Bitrate</span><span id="v-bitrate" class="tabular-nums">—</span></span>
-            <input type="range" id="c-bitrate" class="w-full" min="1000000" max="20000000" step="500000" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-xs text-zinc-500">Rotation</span>
-            <select id="c-rotation" class="w-full rounded-lg border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700">
-              <option value="0">0° (Landscape)</option>
-              <option value="90">90° (Portrait CW)</option>
-              <option value="180">180° (Upside Down)</option>
-              <option value="270">270° (Portrait CCW)</option>
-            </select>
-          </label>
-          <div class="flex items-center justify-between text-sm"><span>Mirror</span><input type="checkbox" id="c-mirror" class="h-4 w-4 accent-blue-600" /></div>
-          <div class="flex items-center justify-between text-sm"><span>Torch</span><input type="checkbox" id="c-torch" class="h-4 w-4 accent-blue-600" /></div>
-          <div class="flex items-center justify-between text-sm"><span>HDR</span><input type="checkbox" id="c-hdr" class="h-4 w-4 accent-blue-600" /></div>
+    <!-- ── Left Glass Inspector ───────────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="sidebar-tabs">
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" data-tab="camera" role="tab" aria-selected="true" data-i18n="tabCamera">Camera</button>
+          <button class="seg-btn" data-tab="pro" role="tab" aria-selected="false">
+            <span data-i18n="tabPro">Pro Look</span>
+            <span class="seg-dot" aria-hidden="true"></span>
+          </button>
         </div>
-      </section>
+      </div>
 
-      <section class="mb-4">
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Background blur</h2>
-        <div class="space-y-3 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="flex items-center justify-between text-sm"><span>Enabled</span><input type="checkbox" id="c-blur" class="h-4 w-4 accent-blue-600" /></div>
-          <label class="block">
-            <span class="mb-1 flex justify-between text-xs text-zinc-500"><span>Intensity</span><span id="v-blur" class="tabular-nums">—</span></span>
-            <input type="range" id="c-blur-amt" class="w-full" min="0" max="1" step="0.05" />
-          </label>
-          <p id="blur-warn" class="hidden text-[11px] leading-snug text-amber-600 dark:text-amber-400">
-            Segmentation runs per frame on the phone. If the frame rate drops below the target, lower the resolution or turn blur off.
-          </p>
-        </div>
-      </section>
+      <div class="sidebar-scroll">
 
-      <section class="mb-4">
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Cinematic</h2>
-        <div class="space-y-3 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="flex items-center justify-between text-sm"><span>Enabled</span><input type="checkbox" id="c-cine" class="h-4 w-4 accent-blue-600" /></div>
-          <label class="block">
-            <span class="mb-1 flex justify-between text-xs text-zinc-500"><span>Aperture</span><span id="v-aperture" class="tabular-nums">—</span></span>
-            <input type="range" id="c-aperture" class="w-full" min="1" max="16" step="0.1" />
-          </label>
-          <div id="cine-support" class="text-[11px] text-zinc-500"></div>
-        </div>
-      </section>
+        <!-- ── TAB 1: CAMERA ────────────────────────────────────────── -->
+        <div id="panel-camera" class="tab-panel" style="display:flex;flex-direction:column;gap:14px">
 
-      <section class="mb-4">
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Audio</h2>
-        <div class="space-y-3 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="flex items-center justify-between text-sm"><span>Microphone</span><input type="checkbox" id="c-audio" class="h-4 w-4 accent-blue-600" /></div>
-          <div class="flex justify-between text-xs text-zinc-500"><span>Sink</span><span id="v-sink" class="truncate">—</span></div>
-        </div>
-      </section>
+          <!-- Presets (Pro) -->
+          <section>
+            <div class="section-head">
+              <span class="section-title"><span data-i18n="secPresets">Presets</span> <span class="pro-badge">PRO</span></span>
+              <button id="btn-save-preset" class="control-label" style="font-size:11px;color:var(--accent)">+ Save</button>
+            </div>
+            <div class="glass-card" style="padding:10px">
+              <div class="chip-row" id="preset-list">
+                <button class="chip" data-preset="studio">Studio Desk</button>
+                <button class="chip" data-preset="lowlight">Low Light</button>
+                <button class="chip" data-preset="cinema">Cinematic Call</button>
+                <button class="chip active" data-preset="default">Neutral 720p</button>
+              </div>
+            </div>
+          </section>
 
-      <section>
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Output</h2>
-        <div class="space-y-2 rounded-xl bg-white p-3 text-xs shadow-sm dark:bg-zinc-900/70">
-          <div class="flex justify-between"><span class="text-zinc-500">Profile</span><span id="v-profile">—</span></div>
-          <div class="flex justify-between"><span class="text-zinc-500">Video device</span><span id="v-video">—</span></div>
-          <div><span class="text-zinc-500">Direct URL</span><code id="v-url" class="mt-1 block break-all rounded bg-zinc-100 p-1.5 text-[10px] dark:bg-black/40">—</code></div>
+          <!-- Optics & Format -->
+          <section>
+            <div class="section-head">
+              <span class="section-title" data-i18n="secOptics">Optics &amp; Format</span>
+            </div>
+            <div class="glass-card">
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label"><span data-i18n="lens">Lens</span> <span class="pro-badge">PRO</span></span>
+                  <span id="v-lens-label" class="control-val">1× Wide</span>
+                </div>
+                <select id="c-lens" class="glass-select"></select>
+              </div>
+
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="resolution">Resolution</span>
+                  <span class="control-label" style="font-size:10.5px;color:var(--text-tertiary)">720p Free · 4K Pro</span>
+                </div>
+                <div class="chip-grid-3" id="res-pills">
+                  <button class="chip active" data-res="1280x720">720p</button>
+                  <button class="chip" data-res="1920x1080">1080p <span class="chip-lock">PRO</span></button>
+                  <button class="chip" data-res="3840x2160">4K <span class="chip-lock">PRO</span></button>
+                </div>
+                <select id="c-res" class="glass-select hidden"></select>
+              </div>
+
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="frameRate">Frame rate</span>
+                  <span id="v-fps-label" class="control-val">30 fps</span>
+                </div>
+                <div class="chip-grid-3" id="fps-pills">
+                  <button class="chip" data-fps="24">24 fps</button>
+                  <button class="chip active" data-fps="30">30 fps</button>
+                  <button class="chip" data-fps="60">60 fps <span class="chip-lock">PRO</span></button>
+                </div>
+                <select id="c-fps" class="glass-select hidden"></select>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label"><span data-i18n="zoom">Zoom &amp; Crop</span> <span class="pro-badge">PRO</span></span>
+                  <span id="v-zoom" class="control-val">1.0×</span>
+                </div>
+                <input type="range" id="c-zoom" class="glass-range" min="1" max="8" step="0.1" value="1" />
+              </div>
+
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="bitrate">Bitrate</span>
+                  <span id="v-bitrate" class="control-val">8.00 Mbps</span>
+                </div>
+                <input type="range" id="c-bitrate" class="glass-range" min="1000000" max="40000000" step="500000" value="8000000" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Framing & Exposure Locks -->
+          <section>
+            <div class="section-head">
+              <span class="section-title" data-i18n="secFraming">Framing &amp; Locks</span>
+            </div>
+            <div class="glass-card">
+              <div class="control-block">
+                <span class="control-label" data-i18n="rotation">Rotation</span>
+                <div class="chip-grid-4" id="rot-pills">
+                  <button class="chip active" data-rot="0">0°</button>
+                  <button class="chip" data-rot="90">90°</button>
+                  <button class="chip" data-rot="180">180°</button>
+                  <button class="chip" data-rot="270">270°</button>
+                </div>
+                <select id="c-rotation" class="glass-select hidden">
+                  <option value="0">0° (Landscape)</option>
+                  <option value="90">90° (Portrait CW)</option>
+                  <option value="180">180° (Upside Down)</option>
+                  <option value="270">270° (Portrait CCW)</option>
+                </select>
+              </div>
+
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="expBias">Exposure Bias</span>
+                  <span id="v-ev" class="control-val">0.0 EV</span>
+                </div>
+                <input type="range" id="c-ev" class="glass-range" min="-2" max="2" step="0.1" value="0" />
+              </div>
+
+              <div class="chip-grid-4">
+                <button id="btn-lock-af" class="chip" title="Lock autofocus">AF</button>
+                <button id="btn-lock-ae" class="chip" title="Lock exposure">AE</button>
+                <button id="btn-lock-awb" class="chip" title="Lock white balance">AWB</button>
+                <button id="btn-lock-all" class="chip" title="Lock AF + AE + AWB">Lock All</button>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="control-row">
+                <span class="control-label-strong" data-i18n="mirror">Mirror</span>
+                <label class="switch"><input type="checkbox" id="c-mirror" /><span class="switch-track"></span></label>
+              </div>
+              <div class="control-row">
+                <span class="control-label-strong" data-i18n="torch">Torch</span>
+                <label class="switch"><input type="checkbox" id="c-torch" /><span class="switch-track"></span></label>
+              </div>
+              <div class="control-row">
+                <span class="control-label-strong" data-i18n="hdr">HDR</span>
+                <label class="switch"><input type="checkbox" id="c-hdr" /><span class="switch-track"></span></label>
+              </div>
+              <div class="control-row">
+                <span class="control-label-strong" data-i18n="lockLens">Lock lens during call</span>
+                <label class="switch"><input type="checkbox" id="c-lock-lens" /><span class="switch-track"></span></label>
+              </div>
+            </div>
+          </section>
+
+          <!-- Virtual Camera Output -->
+          <section>
+            <div class="section-head">
+              <span class="section-title" data-i18n="secOutput">Virtual Camera Output</span>
+            </div>
+            <div class="glass-card">
+              <div class="control-row">
+                <span class="control-label">Stream Profile</span>
+                <span id="v-profile" class="control-val">—</span>
+              </div>
+              <div class="control-row">
+                <span class="control-label">Virtual Device</span>
+                <span id="v-video" class="control-val" style="font-size:11.5px">—</span>
+              </div>
+              <div class="control-block">
+                <span class="control-label">OBS Direct Stream URL</span>
+                <div class="code-box">
+                  <code id="v-url">http://127.0.0.1:8080/stream.mp4</code>
+                  <button id="btn-copy-url" class="btn btn-glass" style="height:22px;padding:0 8px;font-size:10.5px">Copy</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
         </div>
-      </section>
+
+        <!-- ── TAB 2: PRO LOOK (Blur, Lighting, LUTs, Manual Optics) ─── -->
+        <div id="panel-pro" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:14px">
+
+          <div id="pro-preview-cta-card" class="notice-banner">
+            <p><strong>Free includes 720p30 with zero watermark.</strong> Test any Pro effect live for 10 seconds before unlocking forever for $30.</p>
+            <div style="display:flex;gap:6px">
+              <button id="btn-start-10s" class="btn btn-primary" style="height:26px;font-size:11px;flex:1">Preview Pro (10s)</button>
+              <button id="btn-open-upgrade-inline" class="btn btn-glass" style="height:26px;font-size:11px">Compare</button>
+            </div>
+          </div>
+
+          <!-- AI Portrait Blur & Cinematic -->
+          <section>
+            <div class="section-head">
+              <span class="section-title"><span data-i18n="secBlur">AI Portrait Blur</span> <span class="pro-badge">PRO</span></span>
+            </div>
+            <div class="glass-card">
+              <div class="control-row">
+                <span class="control-label-strong" data-i18n="portraitBlur">AI Portrait Blur</span>
+                <label class="switch"><input type="checkbox" id="c-blur" /><span class="switch-track"></span></label>
+              </div>
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="intensity">Blur Intensity</span>
+                  <span id="v-blur" class="control-val">60%</span>
+                </div>
+                <input type="range" id="c-blur-amt" class="glass-range" min="0" max="1" step="0.05" value="0.6" />
+              </div>
+              <p id="blur-warn" class="hidden" style="margin:0;font-size:11px;line-height:1.4;color:var(--sem-warn)">
+                Segmentation runs per frame on the phone. Lower resolution if FPS drops.
+              </p>
+
+              <div class="divider"></div>
+
+              <div class="control-row">
+                <span class="control-label-strong" data-i18n="cinematic">Native Cinematic Depth</span>
+                <label class="switch"><input type="checkbox" id="c-cine" /><span class="switch-track"></span></label>
+              </div>
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label" data-i18n="aperture">Aperture</span>
+                  <span id="v-aperture" class="control-val">f/2.8</span>
+                </div>
+                <input type="range" id="c-aperture" class="glass-range" min="1.4" max="16" step="0.1" value="2.8" />
+              </div>
+              <div id="cine-support" style="font-size:11px;color:var(--text-tertiary)">Runtime depth tier detected on connect</div>
+            </div>
+          </section>
+
+          <!-- Studio Lighting -->
+          <section>
+            <div class="section-head">
+              <span class="section-title"><span data-i18n="secLighting">Studio Lighting</span> <span class="pro-badge">PRO</span></span>
+            </div>
+            <div class="glass-card">
+              <div class="control-row">
+                <span class="control-label-strong" data-i18n="relight">Studio Relight</span>
+                <label class="switch"><input type="checkbox" id="c-studio-light" /><span class="switch-track"></span></label>
+              </div>
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label">Key Light Lift</span>
+                  <span id="v-keylight" class="control-val">45%</span>
+                </div>
+                <input type="range" id="c-keylight" class="glass-range" min="0" max="100" step="5" value="45" />
+              </div>
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label">Edge Vignette</span>
+                  <span id="v-vignette" class="control-val">35%</span>
+                </div>
+                <input type="range" id="c-vignette" class="glass-range" min="0" max="100" step="5" value="35" />
+              </div>
+            </div>
+          </section>
+
+          <!-- LUTs & Color Grading -->
+          <section>
+            <div class="section-head">
+              <span class="section-title"><span data-i18n="secColor">LUTs &amp; Color Grading</span> <span class="pro-badge">PRO</span></span>
+              <button id="btn-reset-color" class="control-label" style="font-size:11px;color:var(--text-tertiary)">Reset</button>
+            </div>
+            <div class="glass-card">
+              <div class="lut-grid" id="lut-grid">
+                <button class="lut-chip active" data-lut="neutral">
+                  <span class="lut-swatch" style="background:linear-gradient(135deg,#8c939e,#3a3f47)"></span>
+                  <span>Neutral</span>
+                </button>
+                <button class="lut-chip" data-lut="kodak">
+                  <span class="lut-swatch" style="background:linear-gradient(135deg,#d89b52,#3c2b1d)"></span>
+                  <span>Kodak 2383</span>
+                </button>
+                <button class="lut-chip" data-lut="teal">
+                  <span class="lut-swatch" style="background:linear-gradient(135deg,#4f8c96,#1d2d35)"></span>
+                  <span>Cinema Teal</span>
+                </button>
+                <button class="lut-chip" data-lut="studio">
+                  <span class="lut-swatch" style="background:linear-gradient(135deg,#e2d9cb,#5e564c)"></span>
+                  <span>Crisp Studio</span>
+                </button>
+                <button class="lut-chip" data-lut="mono">
+                  <span class="lut-swatch" style="background:linear-gradient(135deg,#d4d4d8,#18181b)"></span>
+                  <span>Leica Mono</span>
+                </button>
+                <button class="lut-chip" data-lut="warm">
+                  <span class="lut-swatch" style="background:linear-gradient(135deg,#e5a95c,#52361f)"></span>
+                  <span>Warm Key</span>
+                </button>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label">Contrast</span>
+                  <span id="v-contrast" class="control-val">0</span>
+                </div>
+                <input type="range" id="c-contrast" class="glass-range" min="-30" max="40" step="2" value="0" />
+              </div>
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label">Saturation</span>
+                  <span id="v-sat" class="control-val">0</span>
+                </div>
+                <input type="range" id="c-sat" class="glass-range" min="-100" max="50" step="5" value="0" />
+              </div>
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label">Warmth (Kelvin)</span>
+                  <span id="v-wb-kelvin" class="control-val">5200K</span>
+                </div>
+                <input type="range" id="c-wb-kelvin" class="glass-range" min="3200" max="7000" step="100" value="5200" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Manual Optics -->
+          <section>
+            <div class="section-head">
+              <span class="section-title"><span>Manual Optics</span> <span class="pro-badge">PRO</span></span>
+            </div>
+            <div class="glass-card">
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label">Manual ISO</span>
+                  <span id="v-iso" class="control-val">AUTO</span>
+                </div>
+                <input type="range" id="c-iso" class="glass-range" min="0" max="3200" step="50" value="0" />
+              </div>
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label">Shutter Speed</span>
+                  <span id="v-shutter" class="control-val">1/60s</span>
+                </div>
+                <input type="range" id="c-shutter" class="glass-range" min="1" max="6" step="1" value="2" />
+              </div>
+              <div class="control-block">
+                <div class="control-row">
+                  <span class="control-label">Manual Focus</span>
+                  <span id="v-focus-dist" class="control-val">AF</span>
+                </div>
+                <input type="range" id="c-focus-dist" class="glass-range" min="0" max="100" step="2" value="0" />
+              </div>
+            </div>
+          </section>
+        </div>
+
+      </div>
     </aside>
 
-    <!-- ── right: preview + measured numbers ─────────────────────────── -->
-    <main class="flex min-w-0 flex-1 flex-col p-4">
-      <div class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-black">
-        <video id="preview-vid" class="hidden h-full w-full object-contain" autoplay muted playsinline></video>
-        <img id="preview" class="hidden max-h-full max-w-full object-contain" alt="camera preview" />
-        <div id="preview-off" class="px-8 text-center">
-          <div class="text-sm text-zinc-400">Preview is off</div>
-          <p id="preview-note" class="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-zinc-500">
-            The preview shows the virtual camera, exactly what your call sees,
-            without taking the stream away from it.
+    <!-- ── Right Main Stage ───────────────────────────────────────────── -->
+    <main class="stage-column">
+
+      <!-- Optical Camera Viewport -->
+      <div id="viewport" class="viewport">
+        <div class="viewport-media-wrap">
+          <video id="preview-vid" class="hidden" autoplay muted playsinline></video>
+          <img id="preview" class="hidden" alt="Live camera preview" />
+          <canvas id="preview-canvas" class="hidden" width="1280" height="720"></canvas>
+          <div id="studio-light-overlay" class="studio-light-overlay"></div>
+          <div id="studio-blur-overlay" class="studio-blur-overlay"></div>
+          <div id="thirds-grid" class="thirds-grid"></div>
+        </div>
+
+        <!-- Focus Reticle -->
+        <div id="focus-reticle" class="focus-reticle">
+          <span class="focus-reticle-tag">AF</span>
+        </div>
+
+        <!-- Floating Top-Left Live HUD -->
+        <div class="hud-pill hud-top-left">
+          <span id="hud-live-dot" class="status-dot"></span>
+          <span id="hud-live-text" class="mono">STANDBY</span>
+          <span class="hud-sep"></span>
+          <span id="hud-stage-format" class="mono">720p · 30</span>
+          <span class="hud-sep"></span>
+          <span id="hud-stage-transport" class="mono">USB</span>
+          <span id="hud-stage-look" class="hidden" style="color:var(--accent);font-family:var(--font-mono);font-size:10px;padding-inline-start:2px"></span>
+        </div>
+
+        <!-- Floating Top-Right Actions -->
+        <div class="hud-top-right">
+          <button id="btn-grid" class="hud-pill hud-btn" title="Toggle composition grid">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>
+            </svg>
+            <span>Grid</span>
+          </button>
+          <button id="btn-preview-off" class="hud-pill hud-btn hidden">Hide</button>
+        </div>
+
+        <!-- Floating Bottom Stack: 10s Pro Countdown + Quick Lens Dock -->
+        <div class="hud-bottom-stack">
+          <div id="pro-countdown-pill" class="hud-pill preview-countdown-pill hidden">
+            <svg class="countdown-ring" viewBox="0 0 24 24">
+              <circle class="ring-bg" cx="12" cy="12" r="9.5"/>
+              <circle id="countdown-arc" class="ring-fg" cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="0"/>
+            </svg>
+            <span class="countdown-text">
+              Pro Preview · <strong id="countdown-sec">10s</strong>
+              <span id="countdown-feature" style="color:#9CA3AF;margin-inline-start:4px">4K60 &amp; Look</span>
+            </span>
+            <button id="btn-countdown-unlock" class="btn btn-primary" style="height:24px;padding:0 10px;border-radius:99px;font-size:11px">Unlock $30</button>
+            <button id="btn-countdown-end" class="hud-btn" style="height:24px;padding:0 8px;font-size:11px;color:#9CA3AF">End</button>
+          </div>
+
+          <div id="hud-dock" class="hud-pill hud-dock">
+            <button class="lens-dot-btn" data-quick-lens="back-ultrawide">0.5×</button>
+            <button class="lens-dot-btn active" data-quick-lens="back-wide">1×</button>
+            <button class="lens-dot-btn" data-quick-lens="back-tele">3×</button>
+            <span class="hud-sep" style="margin:0 4px"></span>
+            <button id="dock-blur" class="dock-action" title="Toggle AI Portrait Blur (Pro)">Blur</button>
+            <button id="dock-light" class="dock-action" title="Toggle Studio Lighting (Pro)">Light</button>
+            <button id="dock-mirror" class="dock-action" title="Mirror horizontal">Mirror</button>
+          </div>
+        </div>
+
+        <!-- Preview Off / Empty State -->
+        <div id="preview-off" class="preview-empty">
+          <div class="preview-empty-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+              <circle cx="12" cy="13" r="3"/>
+            </svg>
+          </div>
+          <h3 data-i18n="previewPaused">Camera preview paused</h3>
+          <p id="preview-note" data-i18n="previewDesc">
+            Reads directly from your Webcamo virtual camera — exact framing and color your call sees, without interrupting Zoom, Meet, or OBS.
           </p>
-          <button id="btn-preview" class="mt-3 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500">Show preview</button>
-        </div>
-        <button id="btn-preview-off" class="absolute right-3 top-3 hidden rounded-lg bg-black/60 px-2.5 py-1 text-xs text-white backdrop-blur">Hide</button>
-      </div>
-
-      <!-- Measured values, deliberately separate from the controls above so a
-           requested setting is never mistaken for what is actually happening. -->
-      <div class="mt-4 grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Actual FPS</div><div id="m-fps" class="text-lg font-semibold tabular-nums">—</div>
-        </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Actual size</div><div id="m-res" class="text-lg font-semibold tabular-nums">—</div>
-        </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Bitrate</div><div id="m-bitrate" class="text-lg font-semibold tabular-nums">—</div>
-        </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Dropped</div><div id="m-dropped" class="text-lg font-semibold tabular-nums">—</div>
-        </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Thermal</div><div id="m-thermal" class="text-lg font-semibold">—</div>
-        </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Battery</div><div id="m-battery" class="text-lg font-semibold tabular-nums">—</div>
+          <div class="preview-empty-actions">
+            <button id="btn-preview" class="btn btn-primary" data-i18n="showPreview">Show preview</button>
+            <button id="btn-test-feed" class="btn btn-glass" style="color:#F4F5F7;border-color:rgba(255,255,255,0.16)" data-i18n="testFeed">Studio test pattern</button>
+          </div>
         </div>
       </div>
 
-      <div class="mt-3 shrink-0 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-        <div class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Events</div>
-        <pre id="events" class="max-h-24 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400"></pre>
+      <!-- Measured Telemetry Cards -->
+      <div class="telemetry-grid">
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mFps">Actual FPS</div>
+          <div id="m-fps" class="metric-value">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mRes">Actual Size</div>
+          <div id="m-res" class="metric-value">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mBitrate">Bitrate</div>
+          <div id="m-bitrate" class="metric-value">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mDropped">Dropped</div>
+          <div id="m-dropped" class="metric-value">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mThermal">Thermal</div>
+          <div id="m-thermal" class="metric-value">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mBattery">Battery</div>
+          <div id="m-battery" class="metric-value">—</div>
+        </div>
+      </div>
+
+      <!-- Compact Collapsible Events Strip -->
+      <div class="events-bar">
+        <div id="events-toggle" class="events-head">
+          <span class="section-title">Events</span>
+          <span id="events-latest" class="events-latest">Ready · loopback API connected</span>
+          <span id="events-caret" class="mono" style="font-size:10px;color:var(--text-tertiary)">EXPAND</span>
+        </div>
+        <pre id="events" class="hidden"></pre>
       </div>
     </main>
+  </div>
+</div>
+
+<!-- ── Upgrade & License Sheet Modal ("Unlock Pro Forever — $30 One-Time") ── -->
+<div id="modal-upgrade" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="upgrade-title">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span id="upgrade-badge" class="pro-badge">LIFETIME LICENSE</span>
+          <span id="upgrade-meta" class="mono" style="font-size:11px;color:var(--text-secondary)">Ed25519 Offline Verified</span>
+        </div>
+        <h2 id="upgrade-title" class="modal-title">Unlock Pro Forever</h2>
+        <p id="upgrade-sub" class="modal-sub">One-time $30 payment. No subscription, no account required, works offline on up to 3 computers (Mac, Windows, Linux).</p>
+      </div>
+      <button id="btn-close-upgrade" class="btn-icon" aria-label="Close">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- Active Pro License Management Panel (shown when Pro license is active) -->
+    <div id="license-active-panel" class="hidden">
+      <div class="settings-group" style="margin-bottom:14px">
+        <div class="settings-group-title">Active Pro License</div>
+        <div class="diag-row">
+          <span>License ID</span>
+          <span id="lic-info-id" class="diag-meta mono">—</span>
+        </div>
+        <div class="diag-row">
+          <span>Plan</span>
+          <span class="diag-meta"><span class="status-dot ok"></span><span>Pro Forever · up to 3 devices</span></span>
+        </div>
+        <div class="diag-row">
+          <span>Verification</span>
+          <span class="diag-meta mono">Ed25519 offline token</span>
+        </div>
+        <div class="diag-row">
+          <span>This computer</span>
+          <span id="lic-info-machine" class="diag-meta mono">—</span>
+        </div>
+      </div>
+      <div id="deactivate-msg" style="margin-bottom:10px;font-size:11.5px;color:var(--text-secondary)"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <button id="btn-deactivate-device" class="btn btn-glass" style="color:var(--sem-danger);border-color:rgba(255,69,58,0.35)">
+          Manage devices / Deactivate this computer
+        </button>
+        <button id="btn-license-done" class="btn btn-primary">Done</button>
+      </div>
+    </div>
+
+    <!-- Comparison & Checkout Panel (shown during Trial or Free) -->
+    <div id="license-upgrade-panel">
+      <div class="tier-grid">
+        <div class="tier-col">
+          <div class="tier-name"><span>Free</span><span id="tier-free-tag" style="font-size:10px;color:var(--text-tertiary)">Forever</span></div>
+          <div class="tier-price">$0 <span>forever</span></div>
+          <ul class="tier-list">
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>720p at 30 fps</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Zero watermark ever</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>USB camera streaming</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>10-sec preview of all Pro tools</li>
+          </ul>
+        </div>
+
+        <div class="tier-col pro-col">
+          <div class="tier-name"><span>Webcamo Pro</span><span class="pro-badge">ONE-TIME</span></div>
+          <div class="tier-price">$30 <span>once · 3 devices</span></div>
+          <ul class="tier-list">
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>1080p &amp; 4K up to 60 fps</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>AI Portrait Blur &amp; Cinematic Aperture</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Studio Lighting &amp; Relight</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>LUTs &amp; Color Grading</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Manual ISO, Shutter, Focus, WB &amp; Crop</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Lens Switching &amp; Saved Presets</li>
+          </ul>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button id="btn-buy-pro" class="btn btn-primary" style="height:40px;font-size:13.5px;border-radius:10px">
+          Buy Pro — $30 One-Time
+        </button>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px">
+          <button id="btn-toggle-key" style="font-size:12px;color:var(--text-secondary);text-decoration:underline;text-underline-offset:3px">
+            Enter license key
+          </button>
+          <button id="btn-continue-free" style="font-size:12px;color:var(--text-tertiary)">
+            Continue with Free (720p30)
+          </button>
+        </div>
+      </div>
+
+      <div id="license-key-drawer" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--glass-stroke)">
+        <div class="control-label" style="margin-bottom:4px">Enter License Key (from your purchase email)</div>
+        <div class="license-input-row">
+          <input id="input-license-key" class="glass-input" placeholder="Paste license key or offline WEBCAMO1 token" autocomplete="off" spellcheck="false" />
+          <button id="btn-activate-key" class="btn btn-primary" style="height:34px">Activate</button>
+        </div>
+        <div id="license-msg" style="margin-top:6px;font-size:11.5px;color:var(--text-tertiary)">
+          Activates once online to issue an Ed25519 token, then verifies offline forever (up to 3 devices).
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Settings & Host Diagnostics Sheet Modal ────────────────────────── -->
+<div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div>
+        <h2 id="settings-title" class="modal-title">Settings &amp; Connections</h2>
+        <p class="modal-sub">Local daemon configuration, device transport, and virtual driver diagnostics.</p>
+      </div>
+      <button id="btn-close-settings" class="btn-icon" aria-label="Close">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- Connected Device & Pairing -->
+    <div class="settings-group">
+      <div class="settings-group-title">Devices &amp; Transport</div>
+      <div class="diag-row">
+        <span class="control-label-strong">Active Phone</span>
+        <span id="set-device-summary" class="diag-meta">No USB device detected</span>
+      </div>
+      <div class="diag-row">
+        <span class="control-label-strong">Transport Mode</span>
+        <div class="segmented" style="width:168px">
+          <button class="seg-btn active" data-transport="usb">USB</button>
+          <button class="seg-btn" data-transport="wifi">Wi-Fi</button>
+        </div>
+      </div>
+      <div class="control-block">
+        <div class="control-row">
+          <span class="control-label">Pairing Code (Phone Bearer Token)</span>
+          <span class="mono" style="font-size:10.5px;color:var(--text-tertiary)">Optional over USB</span>
+        </div>
+        <div class="license-input-row" style="margin-top:0">
+          <input id="cfg-token" class="glass-input" placeholder="6-digit pairing code (e.g. 482910)" />
+          <button id="btn-save-token" class="btn btn-glass" style="height:34px">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Host Virtual Drivers Status -->
+    <div class="settings-group">
+      <div class="settings-group-title">Host Drivers &amp; Local Loopback</div>
+      <div class="diag-row">
+        <span>Virtual Camera</span>
+        <span class="diag-meta"><span id="diag-cam-dot" class="status-dot"></span><span id="diag-cam-val">—</span></span>
+      </div>
+      <div class="diag-row">
+        <span>USB Tunnel</span>
+        <span class="diag-meta"><span id="diag-tun-dot" class="status-dot"></span><span id="diag-tun-val">—</span></span>
+      </div>
+      <div class="diag-row">
+        <span>Control API</span>
+        <span class="diag-meta"><span class="status-dot ok"></span><span>127.0.0.1:47800 · local only</span></span>
+      </div>
+    </div>
+
+    <!-- Daemon Preferences -->
+    <div class="settings-group">
+      <div class="settings-group-title">Daemon &amp; Pipeline Preferences</div>
+      <div class="control-row">
+        <div>
+          <div class="control-label-strong">Auto-start streaming</div>
+          <div style="font-size:11px;color:var(--text-tertiary)">Begin streaming as soon as phone connects</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="cfg-autostart" /><span class="switch-track"></span></label>
+      </div>
+      <div class="control-row">
+        <div>
+          <div class="control-label-strong">OBS Direct Mode</div>
+          <div style="font-size:11px;color:var(--text-tertiary)">Skip virtual camera; OBS reads phone stream directly</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="cfg-direct" /><span class="switch-track"></span></label>
+      </div>
+      <div class="control-row">
+        <div>
+          <div class="control-label-strong">Force MJPEG fallback</div>
+          <div style="font-size:11px;color:var(--text-tertiary)">Diagnostic profile when fMP4 H.264 is unavailable</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="cfg-mjpeg" /><span class="switch-track"></span></label>
+      </div>
+      <div class="control-row">
+        <span class="control-label-strong">Log level</span>
+        <select id="cfg-loglevel" class="glass-select" style="width:128px;height:28px;font-size:12px">
+          <option value="info">info</option>
+          <option value="debug">debug</option>
+          <option value="warn">warn</option>
+          <option value="error">error</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- License & Privacy Footer -->
+    <div class="settings-group" style="margin-bottom:0">
+      <div class="diag-row">
+        <div>
+          <div class="control-label-strong">License Tier</div>
+          <div id="set-license-sub" style="font-size:11px;color:var(--text-tertiary)">Free (720p30 · zero watermark ever)</div>
+        </div>
+        <button id="btn-settings-upgrade" class="btn btn-primary" style="height:28px;font-size:11.5px">Unlock Pro · $30</button>
+      </div>
+    </div>
   </div>
 </div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const j = (r) => r.json();
-let caps = null, settings = null, status = null;
-let suppress = false;            // ignore change events while repainting
 
-// ── theme ────────────────────────────────────────────────────────────────
+let caps = null, settings = null, status = null, appConfig = null, licenseState = null;
+let suppress = false;
+let testFeedActive = false;
+let testFeedRaf = null;
+let proUnlocked = false;
+let previewTimer = null;
+let previewSecondsLeft = 0;
+let trialEndedAutoOpened = false;
+
+// Visual look state (desktop preview & Pro UI controls)
+const defaultLook = {
+  lut: 'neutral',
+  contrast: 0,
+  sat: 0,
+  wbKelvin: 5200,
+  studioLight: false,
+  keyLight: 45,
+  vignette: 35,
+  blur: false,
+  blurAmt: 0.6,
+  iso: 0,
+  shutterIdx: 2,
+  focusDist: 0,
+};
+let look = { ...defaultLook };
+let savedFreeLook = { ...defaultLook };
+const SHUTTER_LABELS = ['AUTO', '1/30s', '1/60s', '1/120s', '1/250s', '1/500s'];
+const LUT_FILTERS = {
+  neutral: '',
+  kodak: 'contrast(1.10) saturate(1.14) sepia(0.14) hue-rotate(-5deg)',
+  teal: 'contrast(1.08) saturate(0.92) hue-rotate(10deg) brightness(0.97)',
+  studio: 'contrast(1.06) brightness(1.04) saturate(1.04)',
+  mono: 'grayscale(1) contrast(1.22)',
+  warm: 'sepia(0.18) saturate(1.12) brightness(1.02)',
+};
+
+// ── Bilingual EN / AR Dictionary ─────────────────────────────────────────
+const I18N = {
+  en: {
+    noDevice: 'No device connected',
+    degraded: 'Thermal Cap',
+    unlockProShort: 'Unlock Pro · $30',
+    start: 'Start',
+    stop: 'Stop',
+    tabCamera: 'Camera',
+    tabPro: 'Pro Look',
+    secPresets: 'Presets',
+    secOptics: 'Optics & Format',
+    secFraming: 'Framing & Locks',
+    secBlur: 'AI Portrait Blur',
+    secLighting: 'Studio Lighting',
+    secColor: 'LUTs & Color Grading',
+    secOutput: 'Virtual Camera Output',
+    lens: 'Lens',
+    resolution: 'Resolution',
+    frameRate: 'Frame rate',
+    zoom: 'Zoom & Crop',
+    bitrate: 'Bitrate',
+    rotation: 'Rotation',
+    expBias: 'Exposure Bias',
+    mirror: 'Mirror',
+    torch: 'Torch',
+    hdr: 'HDR',
+    lockLens: 'Lock lens during call',
+    portraitBlur: 'AI Portrait Blur',
+    intensity: 'Blur Intensity',
+    cinematic: 'Native Cinematic Depth',
+    aperture: 'Aperture',
+    relight: 'Studio Relight',
+    previewPaused: 'Camera preview paused',
+    previewDesc: 'Reads directly from your Webcamo virtual camera — exact framing and color your call sees, without interrupting Zoom, Meet, or OBS.',
+    showPreview: 'Show preview',
+    testFeed: 'Studio test pattern',
+    mFps: 'Actual FPS',
+    mRes: 'Actual Size',
+    mBitrate: 'Bitrate',
+    mDropped: 'Dropped',
+    mThermal: 'Thermal',
+    mBattery: 'Battery',
+  },
+  ar: {
+    noDevice: 'لا يوجد هاتف متصل',
+    degraded: 'حماية حرارية',
+    unlockProShort: 'تفعيل Pro · $30',
+    start: 'تشغيل',
+    stop: 'إيقاف',
+    tabCamera: 'الكاميرا',
+    tabPro: 'مظهر Pro',
+    secPresets: 'الإعدادات المحفوظة',
+    secOptics: 'العدسة والجودة',
+    secFraming: 'الإطار والتثبيت',
+    secBlur: 'عزل الخلفية بالذكاء',
+    secLighting: 'إضاءة الاستوديو',
+    secColor: 'الألوان و LUTs',
+    secOutput: 'مخرج الكاميرا الافتراضية',
+    lens: 'العدسة',
+    resolution: 'الدقة',
+    frameRate: 'معدل الإطارات',
+    zoom: 'التقريب والقص',
+    bitrate: 'معدل البت',
+    rotation: 'التدوير',
+    expBias: 'تعويض التعريض',
+    mirror: 'عكس الصورة',
+    torch: 'الفلاش',
+    hdr: 'HDR',
+    lockLens: 'قفل العدسة أثناء المكالمة',
+    portraitBlur: 'عزل الخلفية AI',
+    intensity: 'قوة العزل',
+    cinematic: 'الوضع السينمائي الأصلي',
+    aperture: 'فتحة العدسة',
+    relight: 'إضاءة الاستوديو',
+    previewPaused: 'معاينة الكاميرا متوقفة',
+    previewDesc: 'تقرأ المعاينة مباشرة من كاميرا Webcamo الافتراضية — نفس الصورة والألوان التي يراها الاجتماع دون مقاطعة.',
+    showPreview: 'عرض المعاينة',
+    testFeed: 'نمط اختبار الاستوديو',
+    mFps: 'الإطارات الفعلية',
+    mRes: 'الدقة الفعلية',
+    mBitrate: 'معدل البت',
+    mDropped: 'الإطارات المفقودة',
+    mThermal: 'الحرارة',
+    mBattery: 'البطارية',
+  },
+};
+
+// ── Theme & Language ─────────────────────────────────────────────────────
 const applyTheme = (t) => {
-  document.documentElement.classList.toggle('dark', t === 'dark');
-  localStorage.setItem('theme', t);
+  const isDark = t === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
+  $('icon-theme-sun').classList.toggle('hidden', !isDark);
+  $('icon-theme-moon').classList.toggle('hidden', isDark);
+  try { localStorage.setItem('theme', t); } catch {}
 };
-applyTheme(localStorage.getItem('theme') || 'dark');
-$('btn-theme').onclick = () =>
-  applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+applyTheme((() => { try { return localStorage.getItem('theme') || 'dark'; } catch { return 'dark'; } })());
+$('btn-theme').onclick = () => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
 
-// ── language ─────────────────────────────────────────────────────────────
 const applyLang = (l) => {
-  document.documentElement.lang = l;
-  document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
-  localStorage.setItem('lang', l);
-  const btn = $('btn-lang');
-  if (btn) btn.textContent = l === 'ar' ? 'EN' : 'AR';
+  const lang = l === 'ar' ? 'ar' : 'en';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  try { localStorage.setItem('lang', lang); } catch {}
+  $('btn-lang').textContent = lang === 'ar' ? 'EN' : 'AR';
+  const dict = I18N[lang];
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const k = el.getAttribute('data-i18n');
+    if (dict[k]) el.textContent = dict[k];
+  });
 };
-applyLang(localStorage.getItem('lang') || 'en');
-const btnLang = $('btn-lang');
-if (btnLang) {
-  btnLang.onclick = () =>
-    applyLang(document.documentElement.lang === 'ar' ? 'en' : 'ar');
+applyLang((() => { try { return localStorage.getItem('lang') || 'en'; } catch { return 'en'; } })());
+$('btn-lang').onclick = () => applyLang(document.documentElement.lang === 'ar' ? 'en' : 'ar');
+
+// ── Sidebar Tabs ─────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.sidebar-tabs .seg-btn').forEach((b) => {
+    const active = b.dataset.tab === tab;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  ['camera', 'pro'].forEach((t) => {
+    $(`panel-${t}`).classList.toggle('hidden', t !== tab);
+  });
+}
+document.querySelectorAll('.sidebar-tabs .seg-btn').forEach((b) => {
+  b.onclick = () => switchTab(b.dataset.tab);
+});
+
+// ── Modals ───────────────────────────────────────────────────────────────
+function openModal(id) { $(id).classList.remove('hidden'); }
+function closeModal(id) { $(id).classList.add('hidden'); }
+
+function dismissUpgradeModal() {
+  closeModal('modal-upgrade');
+  if (licenseState?.trial?.expired && !licenseState?.license?.active && !licenseState?.trial?.expiryPromptShown) {
+    fetch('/api/license/trial-prompt-dismiss', { method: 'POST' })
+      .then(j).then((s) => applyLicenseState(s)).catch(() => {});
+  }
 }
 
-// ── helpers ──────────────────────────────────────────────────────────────
+$('btn-plan').onclick = () => openUpgradeSheet({ openKeyDrawer: false });
+$('btn-open-upgrade-inline').onclick = () => openUpgradeSheet({ openKeyDrawer: false });
+$('btn-close-upgrade').onclick = dismissUpgradeModal;
+$('btn-continue-free').onclick = dismissUpgradeModal;
+$('btn-license-done').onclick = () => closeModal('modal-upgrade');
+$('btn-toggle-key').onclick = () => {
+  $('license-key-drawer').classList.toggle('hidden');
+  if (!$('license-key-drawer').classList.contains('hidden')) {
+    $('input-license-key').focus();
+  }
+};
+$('btn-settings-upgrade').onclick = () => { closeModal('modal-settings'); openUpgradeSheet({ openKeyDrawer: false }); };
+
+$('btn-settings').onclick = () => { loadConfig(); openModal('modal-settings'); };
+$('btn-devices').onclick = () => { loadConfig(); openModal('modal-settings'); };
+$('btn-close-settings').onclick = () => closeModal('modal-settings');
+
+['modal-upgrade', 'modal-settings'].forEach((id) => {
+  $(id).addEventListener('click', (e) => {
+    if (e.target.id === id) {
+      if (id === 'modal-upgrade') dismissUpgradeModal();
+      else closeModal(id);
+    }
+  });
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { dismissUpgradeModal(); closeModal('modal-settings'); }
+});
+
+// ── 7-Day Pro Trial, Licensing & 10-Second Preview UI ────────────────────
+function openUpgradeSheet({ openKeyDrawer = false, trialEnded = false } = {}) {
+  const isPro = Boolean(licenseState?.license?.active);
+  const isTrial = Boolean(licenseState?.trial?.active && !isPro);
+  const daysLeft = licenseState?.trial?.daysLeft ?? 0;
+  const deviceLabel = licenseState?.deviceLabel || 'computer';
+
+  $('license-active-panel').classList.toggle('hidden', !isPro);
+  $('license-upgrade-panel').classList.toggle('hidden', isPro);
+
+  if (isPro) {
+    $('upgrade-badge').textContent = 'PRO LICENSED';
+    $('upgrade-meta').textContent = `Active · up to ${licenseState.license.maxDevices ?? 3} devices`;
+    $('upgrade-title').textContent = 'Webcamo Pro is Active';
+    $('upgrade-sub').textContent = 'Your offline Ed25519 license unlocks all Pro optics, 4K60, AI blur, studio lighting, LUTs, and presets.';
+    $('lic-info-id').textContent = licenseState.license.keyMasked || licenseState.license.licenseId;
+    $('lic-info-machine').textContent = `${deviceLabel} (${licenseState.machineHashShort})`;
+    $('btn-deactivate-device').textContent = `Manage devices / Deactivate this ${deviceLabel}`;
+    $('deactivate-msg').textContent = '';
+  } else if (trialEnded || (licenseState?.trial?.expired && !isTrial)) {
+    $('upgrade-badge').textContent = 'TRIAL ENDED';
+    $('upgrade-meta').textContent = '7-day trial finished';
+    $('upgrade-title').textContent = 'Your Pro trial ended';
+    $('upgrade-sub').textContent = 'Unlock Pro Forever — $30 one-time (no subscription, up to 3 devices). Or continue with Free (720p30, zero watermark) forever.';
+    $('btn-buy-pro').textContent = 'Unlock Pro Forever — $30 One-Time';
+    $('btn-continue-free').textContent = 'Continue with Free (720p30)';
+  } else if (isTrial) {
+    $('upgrade-badge').textContent = `PRO TRIAL · ${daysLeft} ${daysLeft === 1 ? 'DAY' : 'DAYS'} LEFT`;
+    $('upgrade-meta').textContent = 'All Pro features unlocked';
+    $('upgrade-title').textContent = 'Unlock Pro Forever';
+    $('upgrade-sub').textContent = `You have ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left in your free Pro trial. Buy once for $30 to keep 4K60, AI Blur, LUTs, and Manual Optics forever.`;
+    $('btn-buy-pro').textContent = 'Buy Pro — $30 One-Time';
+    $('btn-continue-free').textContent = 'Continue Pro Trial';
+  } else {
+    $('upgrade-badge').textContent = 'LIFETIME LICENSE';
+    $('upgrade-meta').textContent = 'Ed25519 Offline Verified';
+    $('upgrade-title').textContent = 'Unlock Pro Forever';
+    $('upgrade-sub').textContent = 'One-time $30 payment. No subscription, no account required, works offline on up to 3 computers (Mac, Windows, Linux).';
+    $('btn-buy-pro').textContent = 'Buy Pro — $30 One-Time';
+    $('btn-continue-free').textContent = 'Continue with Free (720p30)';
+  }
+
+  $('license-key-drawer').classList.toggle('hidden', !openKeyDrawer);
+  openModal('modal-upgrade');
+  if (openKeyDrawer) $('input-license-key').focus();
+}
+
+function applyLicenseState(state) {
+  if (!state) return;
+  licenseState = state;
+  proUnlocked = Boolean(state.tier === 'pro' || state.tier === 'trial');
+  if (state.preview?.active) {
+    previewSecondsLeft = state.preview.secondsLeft;
+    $('countdown-feature').textContent = state.preview.feature || 'Pro Controls';
+    $('pro-countdown-pill').classList.remove('hidden');
+    paintCountdown();
+  } else if (previewSecondsLeft > 0 && !previewTimer) {
+    previewSecondsLeft = 0;
+    $('pro-countdown-pill').classList.add('hidden');
+  }
+  updatePlanUI();
+
+  // One-time "Your Pro trial ended" sheet on expiry
+  if (
+    state.trial?.expired &&
+    !state.license?.active &&
+    !state.trial?.expiryPromptShown &&
+    !trialEndedAutoOpened
+  ) {
+    trialEndedAutoOpened = true;
+    openUpgradeSheet({ trialEnded: true });
+  }
+}
+
+function updatePlanUI() {
+  const btn = $('btn-plan');
+  const label = $('plan-label');
+  const dot = $('plan-dot');
+  const star = $('plan-star');
+  const isLicensed = Boolean(licenseState?.license?.active);
+  const isTrial = Boolean(licenseState?.trial?.active && !isLicensed);
+  const daysLeft = licenseState?.trial?.daysLeft ?? 0;
+
+  if (isLicensed) {
+    btn.classList.add('is-pro');
+    dot.style.display = 'none';
+    star.style.display = '';
+    label.textContent = 'PRO LICENSED';
+    $('pro-preview-cta-card').classList.add('hidden');
+    $('set-license-sub').textContent = `Webcamo Pro Lifetime · ${licenseState.license.keyMasked || licenseState.license.licenseId}`;
+    $('btn-settings-upgrade').textContent = 'Manage devices';
+    document.querySelectorAll('.pro-badge').forEach((b) => {
+      if (b.textContent === 'PRO') b.classList.add('unlocked');
+    });
+  } else if (isTrial) {
+    btn.classList.remove('is-pro');
+    dot.style.display = '';
+    dot.className = 'status-dot ok';
+    star.style.display = 'none';
+    label.textContent = `Pro trial · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`;
+    $('pro-preview-cta-card').classList.add('hidden');
+    $('set-license-sub').textContent = `7-day Pro trial active · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} remaining`;
+    $('btn-settings-upgrade').textContent = 'Enter license key';
+    document.querySelectorAll('.pro-badge').forEach((b) => {
+      if (b.textContent === 'PRO') b.classList.add('unlocked');
+    });
+  } else if (previewSecondsLeft > 0) {
+    btn.classList.remove('is-pro');
+    dot.style.display = 'none';
+    star.style.display = '';
+    label.textContent = `Pro Preview · ${previewSecondsLeft}s`;
+    $('pro-preview-cta-card').classList.remove('hidden');
+  } else {
+    btn.classList.remove('is-pro');
+    dot.style.display = 'none';
+    star.style.display = '';
+    label.textContent = I18N[document.documentElement.lang]?.unlockProShort || 'Unlock Pro · $30';
+    $('pro-preview-cta-card').classList.remove('hidden');
+    $('set-license-sub').textContent = 'Free (720p30 · zero watermark ever)';
+    $('btn-settings-upgrade').textContent = 'Unlock Pro · $30';
+    document.querySelectorAll('.pro-badge').forEach((b) => {
+      if (b.textContent === 'PRO') b.classList.remove('unlocked');
+    });
+  }
+}
+
+function triggerProPreview(featureName) {
+  if (proUnlocked) return true;
+  if (previewSecondsLeft === 0) {
+    savedFreeLook = { ...look };
+  }
+  previewSecondsLeft = 10;
+  $('countdown-feature').textContent = featureName || 'Pro Controls';
+  $('pro-countdown-pill').classList.remove('hidden');
+  paintCountdown();
+  updatePlanUI();
+
+  // Notify server pipeline so 10-second preview is enforced server-side too
+  fetch('/api/license/preview/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feature: featureName || 'Pro Controls' }),
+  }).catch(() => {});
+
+  if (previewTimer) clearInterval(previewTimer);
+  previewTimer = setInterval(() => {
+    previewSecondsLeft -= 1;
+    if (previewSecondsLeft <= 0) {
+      endProPreview(true);
+    } else {
+      paintCountdown();
+      updatePlanUI();
+    }
+  }, 1000);
+  log(`pro preview started (10s): ${featureName}`);
+  return true;
+}
+
+function paintCountdown() {
+  const total = 59.69;
+  const pct = Math.max(0, previewSecondsLeft / 10);
+  $('countdown-sec').textContent = `${previewSecondsLeft}s`;
+  $('countdown-arc').setAttribute('stroke-dashoffset', (total * (1 - pct)).toFixed(2));
+}
+
+function endProPreview(showUpgrade) {
+  if (previewTimer) { clearInterval(previewTimer); previewTimer = null; }
+  previewSecondsLeft = 0;
+  $('pro-countdown-pill').classList.add('hidden');
+  fetch('/api/license/preview/end', { method: 'POST' }).catch(() => {});
+  if (!proUnlocked) {
+    look = { ...savedFreeLook };
+    syncLookControls();
+    applyVisualFilters();
+    setActiveChip('#res-pills', 'res', '1280x720');
+    setActiveChip('#fps-pills', 'fps', '30');
+    $('hud-stage-format').textContent = '720p · 30';
+  }
+  updatePlanUI();
+  if (showUpgrade) openUpgradeSheet({ openKeyDrawer: false });
+}
+
+$('btn-start-10s').onclick = () => {
+  look.lut = 'kodak';
+  look.studioLight = true;
+  look.blur = true;
+  syncLookControls();
+  applyVisualFilters();
+  triggerProPreview('Kodak 2383 · Studio Light · AI Blur');
+};
+$('btn-countdown-unlock').onclick = () => { openUpgradeSheet({ openKeyDrawer: false }); };
+$('btn-countdown-end').onclick = () => { endProPreview(false); };
+
+$('btn-buy-pro').onclick = () => {
+  const url = licenseState?.buyUrl || 'https://mohamedjs.github.io/mobile-webcam/#pricing';
+  window.open(url, '_blank', 'noopener,noreferrer');
+  $('license-key-drawer').classList.remove('hidden');
+  $('license-msg').style.color = 'var(--text-secondary)';
+  $('license-msg').textContent = 'Checkout opened in your browser. Paste the license key from your email above.';
+};
+
+$('btn-activate-key').onclick = async () => {
+  const val = $('input-license-key').value.trim();
+  const msgEl = $('license-msg');
+  const btn = $('btn-activate-key');
+  if (!val) {
+    msgEl.style.color = 'var(--sem-warn)';
+    msgEl.textContent = 'Enter your license key from your purchase email.';
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Activating…';
+  msgEl.style.color = 'var(--text-secondary)';
+  msgEl.textContent = 'Verifying license…';
+  try {
+    const res = await fetch('/api/license/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: val }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      msgEl.style.color = 'var(--sem-danger)';
+      msgEl.textContent = data.message || 'Activation failed. Check your key and try again.';
+      return;
+    }
+    applyLicenseState(data);
+    endProPreview(false);
+    msgEl.style.color = 'var(--sem-ok)';
+    msgEl.textContent = 'Webcamo Pro activated! Verified offline via Ed25519.';
+    log('Pro license activated');
+    setTimeout(() => openUpgradeSheet({ openKeyDrawer: false }), 650);
+  } catch {
+    msgEl.style.color = 'var(--sem-danger)';
+    msgEl.textContent = 'Could not contact the local Webcamo daemon.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Activate';
+  }
+};
+
+$('btn-deactivate-device').onclick = async () => {
+  const btn = $('btn-deactivate-device');
+  const msgEl = $('deactivate-msg');
+  btn.disabled = true;
+  msgEl.style.color = 'var(--text-secondary)';
+  msgEl.textContent = 'Deactivating this computer…';
+  try {
+    const res = await fetch('/api/license/deactivate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      msgEl.style.color = 'var(--sem-danger)';
+      msgEl.textContent = data.message || 'Deactivation failed.';
+      return;
+    }
+    applyLicenseState(data);
+    msgEl.style.color = 'var(--sem-ok)';
+    msgEl.textContent = 'Device deactivated and slot freed.';
+    log('Pro license deactivated on this device');
+    setTimeout(() => closeModal('modal-upgrade'), 700);
+  } catch {
+    msgEl.style.color = 'var(--sem-danger)';
+    msgEl.textContent = 'Could not contact the local Webcamo daemon.';
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ── Live Visual Filter Engine (LUTs, Studio Light, Blur, Mirror) ─────────
+function paintSliderTrack(el) {
+  const min = Number(el.min || 0), max = Number(el.max || 100), val = Number(el.value || 0);
+  const pct = max === min ? 0 : ((val - min) / (max - min)) * 100;
+  el.style.background = `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, var(--glass-input) ${pct}%, var(--glass-input) 100%)`;
+}
+
+function applyVisualFilters() {
+  const parts = [];
+  if (LUT_FILTERS[look.lut]) parts.push(LUT_FILTERS[look.lut]);
+  if (look.contrast !== 0) parts.push(`contrast(${(1 + look.contrast / 100).toFixed(2)})`);
+  if (look.sat !== 0) parts.push(`saturate(${Math.max(0, 1 + look.sat / 100).toFixed(2)})`);
+  const kelvinShift = (look.wbKelvin - 5200) / 1800; // -1.1 to +1.0
+  if (Math.abs(kelvinShift) > 0.08) {
+    parts.push(kelvinShift > 0
+      ? `sepia(${(kelvinShift * 0.22).toFixed(2)})`
+      : `hue-rotate(${Math.round(kelvinShift * 12)}deg)`);
+  }
+  if (look.studioLight) {
+    parts.push(`brightness(${(1 + look.keyLight / 420).toFixed(2)})`);
+  }
+  const ev = Number($('c-ev').value || 0);
+  if (Math.abs(ev) > 0.05) {
+    parts.push(`brightness(${(1 + ev * 0.14).toFixed(2)})`);
+  }
+
+  const filterStr = parts.join(' ') || 'none';
+  const zoom = Number($('c-zoom').value || 1);
+  const mirrored = $('c-mirror').checked;
+  const scaleX = mirrored ? -zoom : zoom;
+  const transformStr = `scale(${scaleX.toFixed(2)}, ${zoom.toFixed(2)})`;
+
+  ['preview-vid', 'preview', 'preview-canvas'].forEach((id) => {
+    const el = $(id);
+    el.style.filter = filterStr;
+    el.style.transform = transformStr;
+  });
+
+  // Studio lighting overlay
+  const lightEl = $('studio-light-overlay');
+  lightEl.style.opacity = look.studioLight ? (0.35 + (look.vignette / 100) * 0.65).toFixed(2) : '0';
+
+  // AI portrait blur edge ring preview
+  const blurEl = $('studio-blur-overlay');
+  blurEl.style.opacity = look.blur ? (0.35 + look.blurAmt * 0.65).toFixed(2) : '0';
+  blurEl.style.backdropFilter = `blur(${Math.round(4 + look.blurAmt * 14)}px)`;
+  blurEl.style.webkitBackdropFilter = `blur(${Math.round(4 + look.blurAmt * 14)}px)`;
+
+  // HUD look tags
+  const tags = [];
+  if (look.lut !== 'neutral') tags.push(look.lut.toUpperCase());
+  if (look.blur) tags.push('AI BLUR');
+  if (look.studioLight) tags.push('RELIGHT');
+  const lookBadge = $('hud-stage-look');
+  lookBadge.textContent = tags.length ? '· ' + tags.join(' · ') : '';
+  lookBadge.classList.toggle('hidden', tags.length === 0);
+
+  $('dock-blur').classList.toggle('active', look.blur);
+  $('dock-light').classList.toggle('active', look.studioLight);
+  $('dock-mirror').classList.toggle('active', mirrored);
+}
+
+function syncLookControls() {
+  $('c-blur').checked = look.blur;
+  $('c-blur-amt').value = look.blurAmt;
+  $('c-blur-amt').disabled = !look.blur;
+  $('v-blur').textContent = Math.round(look.blurAmt * 100) + '%';
+  $('blur-warn').classList.toggle('hidden', !look.blur);
+
+  $('c-studio-light').checked = look.studioLight;
+  $('c-keylight').value = look.keyLight;
+  $('v-keylight').textContent = `${look.keyLight}%`;
+  $('c-vignette').value = look.vignette;
+  $('v-vignette').textContent = `${look.vignette}%`;
+
+  $('c-contrast').value = look.contrast;
+  $('v-contrast').textContent = (look.contrast > 0 ? '+' : '') + look.contrast;
+  $('c-sat').value = look.sat;
+  $('v-sat').textContent = (look.sat > 0 ? '+' : '') + look.sat;
+  $('c-wb-kelvin').value = look.wbKelvin;
+  $('v-wb-kelvin').textContent = `${look.wbKelvin}K`;
+
+  $('c-iso').value = look.iso;
+  $('v-iso').textContent = look.iso === 0 ? 'AUTO' : `ISO ${look.iso}`;
+  $('c-shutter').value = look.shutterIdx;
+  $('v-shutter').textContent = SHUTTER_LABELS[look.shutterIdx - 1] || '1/60s';
+  $('c-focus-dist').value = look.focusDist;
+  $('v-focus-dist').textContent = look.focusDist === 0 ? 'AF' : `${(look.focusDist / 100).toFixed(2)}m`;
+
+  document.querySelectorAll('#lut-grid .lut-chip').forEach((c) => {
+    c.classList.toggle('active', c.dataset.lut === look.lut);
+  });
+  document.querySelectorAll('input[type="range"].glass-range').forEach(paintSliderTrack);
+}
+
+// ── Helpers & API Calls ──────────────────────────────────────────────────
 const fill = (el, items, value) => {
   el.innerHTML = '';
   for (const it of items) {
@@ -222,49 +2626,68 @@ const fill = (el, items, value) => {
   }
 };
 const mbps = (bits) => (bits / 1e6).toFixed(2) + ' Mbps';
+const setActiveChip = (sel, key, val) => {
+  document.querySelectorAll(`${sel} .chip`).forEach((c) => {
+    c.classList.toggle('active', String(c.dataset[key]) === String(val));
+  });
+};
+
+const log = (line) => {
+  const ts = new Date().toLocaleTimeString([], { hour12: false });
+  const entry = `${ts}  ${line}`;
+  const el = $('events');
+  el.textContent = entry + '\n' + el.textContent;
+  $('events-latest').textContent = entry;
+};
+
+$('events-toggle').onclick = () => {
+  const hidden = $('events').classList.toggle('hidden');
+  $('events-caret').textContent = hidden ? 'EXPAND' : 'HIDE';
+};
 
 async function patch(body) {
+  if (!settings) {
+    log('local preview updated (connect phone to apply on hardware)');
+    return;
+  }
   const res = await fetch('/api/settings', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   if (!res.ok) { log('rejected: ' + (await res.text()).slice(0, 120)); return; }
-  // The phone returns the FULL effective settings — a 4K60 request can come
-  // back as 4K30. Always repaint from the response, never from the input.
   settings = await res.json();
   paintSettings();
 }
 
-const log = (line) => {
-  const el = $('events');
-  el.textContent = new Date().toLocaleTimeString() + '  ' + line + '\n' + el.textContent;
-};
-
-// ── painting ─────────────────────────────────────────────────────────────
+// ── Painting from Real Daemon State ──────────────────────────────────────
 function paintSettings() {
   if (!settings || !caps) return;
   suppress = true;
 
   fill($('c-lens'), caps.lenses.map((l) => ({ value: l.id, label: l.label })), settings.lens);
+  const activeLens = caps.lenses.find((l) => l.id === settings.lens);
+  $('v-lens-label').textContent = activeLens?.label ?? settings.lens;
+  document.querySelectorAll('[data-quick-lens]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.quickLens === settings.lens);
+  });
 
   const modes = caps.resolutions;
   fill($('c-res'),
     modes.map((r) => ({ value: `${r.width}x${r.height}`, label: `${r.height}p` })),
     `${settings.resolution.width}x${settings.resolution.height}`);
+  setActiveChip('#res-pills', 'res', `${settings.resolution.width}x${settings.resolution.height}`);
 
-  // Only offer frame rates the CHOSEN resolution can actually do, so the UI
-  // cannot request 60 at a size that caps at 30.
-  const mode = modes.find((r) => r.width === settings.resolution.width
-                              && r.height === settings.resolution.height);
+  const mode = modes.find((r) => r.width === settings.resolution.width && r.height === settings.resolution.height);
   const maxFps = mode?.maxFps ?? 30;
   fill($('c-fps'),
     [24, 30, 60, 120].filter((f) => f <= maxFps).map((f) => ({ value: f, label: f + ' fps' })),
     settings.fps);
+  setActiveChip('#fps-pills', 'fps', settings.fps);
+  $('v-fps-label').textContent = `${settings.fps} fps`;
 
-  const lens = caps.lenses.find((l) => l.id === settings.lens);
-  $('c-zoom').min = lens?.minZoom ?? 1;
-  $('c-zoom').max = lens?.maxZoom ?? 8;
+  $('c-zoom').min = activeLens?.minZoom ?? 1;
+  $('c-zoom').max = activeLens?.maxZoom ?? 8;
   $('c-zoom').value = settings.zoom;
   $('v-zoom').textContent = Number(settings.zoom).toFixed(1) + '×';
 
@@ -272,11 +2695,24 @@ function paintSettings() {
   $('v-bitrate').textContent = mbps(settings.bitrate);
 
   $('c-rotation').value = String(settings.rotation ?? 0);
+  setActiveChip('#rot-pills', 'rot', settings.rotation ?? 0);
+
   $('c-mirror').checked = settings.mirror;
   $('c-torch').checked = settings.torch;
   $('c-hdr').checked = settings.hdr;
   $('c-hdr').disabled = !caps.hdr;
+  $('c-lock-lens').checked = Boolean(settings.lockLens);
 
+  if (settings.exposure) {
+    $('c-ev').value = settings.exposure.bias ?? 0;
+    $('v-ev').textContent = `${Number(settings.exposure.bias ?? 0).toFixed(1)} EV`;
+    $('btn-lock-ae').classList.toggle('active', Boolean(settings.exposure.locked));
+  }
+  if (settings.focus) $('btn-lock-af').classList.toggle('active', Boolean(settings.focus.locked));
+  if (settings.whiteBalance) $('btn-lock-awb').classList.toggle('active', Boolean(settings.whiteBalance.locked));
+
+  look.blur = settings.blurFallback.enabled;
+  look.blurAmt = settings.blurFallback.intensity;
   $('c-blur').checked = settings.blurFallback.enabled;
   $('c-blur-amt').value = settings.blurFallback.intensity;
   $('c-blur-amt').disabled = !settings.blurFallback.enabled;
@@ -289,25 +2725,30 @@ function paintSettings() {
   $('c-aperture').disabled = !settings.cinematic.enabled;
   $('v-aperture').textContent = 'f/' + Number(settings.cinematic.aperture).toFixed(1);
   $('cine-support').textContent = caps.cinematic.supported
-    ? `tier ${caps.cinematic.tier} · up to ${caps.cinematic.maxFps} fps`
-    : 'not supported on this device';
+    ? `Tier ${caps.cinematic.tier} hardware depth · up to ${caps.cinematic.maxFps} fps`
+    : 'Hardware Cinematic unavailable on this phone (use AI Portrait Blur above)';
 
-  $('c-audio').checked = settings.audio.enabled;
-
-  // Header shows what the phone accepted, not what was asked for.
   $('hud-res').textContent = `${settings.resolution.width}×${settings.resolution.height}`;
+  $('hud-stage-format').textContent = `${settings.resolution.height}p · ${settings.fps}`;
+  document.querySelectorAll('input[type="range"].glass-range').forEach(paintSliderTrack);
+  applyVisualFilters();
   suppress = false;
 }
 
 function paintStatus() {
   if (!status) return;
   const s = status.state;
-  const tone = s === 'STREAMING' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-             : s === 'NO_DEVICE' ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-             : 'bg-amber-500/15 text-amber-600 dark:text-amber-400';
-  $('pill-state').className = 'rounded-full px-2.5 py-1 text-[11px] font-medium ' + tone;
-  $('pill-state').textContent = s;
+  const pill = $('pill-state');
+  pill.className = 'state-pill ' + (s === 'STREAMING' ? 'streaming' : s === 'NO_DEVICE' ? 'offline' : 'ready');
+  pill.textContent = s.replace('_', ' ');
   $('pill-degraded').classList.toggle('hidden', !status.degraded);
+
+  const dot = $('device-dot');
+  dot.className = 'status-dot ' + (s === 'STREAMING' ? 'ok' : s === 'NO_DEVICE' ? 'danger' : 'warn');
+
+  const liveDot = $('hud-live-dot');
+  liveDot.className = 'status-dot ' + (s === 'STREAMING' ? 'live' : testFeedActive ? 'ok' : '');
+  $('hud-live-text').textContent = s === 'STREAMING' ? 'LIVE' : testFeedActive ? 'STUDIO FEED' : 'STANDBY';
 
   const dev = status.device;
   const badge = $('badge-platform');
@@ -315,80 +2756,439 @@ function paintStatus() {
     const isAndroid = dev.platform === 'android' || (dev.ios && String(dev.ios).startsWith('Android'));
     const osTag = isAndroid ? dev.ios : `iOS ${dev.ios}`;
     $('device-name').textContent = `${dev.name} · ${osTag}`;
-    if (badge) {
-      badge.textContent = isAndroid ? 'Android' : 'iOS';
-      badge.classList.remove('hidden');
-    }
+    badge.textContent = isAndroid ? 'Android' : 'iOS';
+    badge.classList.remove('hidden');
+    $('set-device-summary').textContent = `${dev.name} (${dev.model}) · ${osTag}`;
   } else {
-    $('device-name').textContent = 'no device';
-    if (badge) badge.classList.add('hidden');
+    $('device-name').textContent = I18N[document.documentElement.lang]?.noDevice || 'No device connected';
+    badge.classList.add('hidden');
+    $('set-device-summary').textContent = 'No phone attached — plug in USB or pair over Wi-Fi';
   }
 
   $('v-profile').textContent = status.directMode ? `${status.profile} (direct)` : status.profile;
-  $('v-video').textContent = status.video.exists ? (status.video.label || status.video.path) : 'missing';
+  const videoLabel = status.video?.exists ? (status.video.label || status.video.path) : 'not configured';
+  $('v-video').textContent = videoLabel;
   $('v-url').textContent = status.streamUrl;
-  $('v-sink').textContent = status.audio.monitor;
+
+  // Update diagnostics modal
+  $('diag-cam-dot').className = 'status-dot ' + (status.video?.exists ? 'ok' : 'warn');
+  $('diag-cam-val').textContent = status.video?.exists ? `${videoLabel} (${status.video.path})` : `${status.video?.path ?? '/dev/video9'} missing`;
+  $('diag-tun-dot').className = 'status-dot ' + (status.tunnel?.open ? 'ok' : 'warn');
+  $('diag-tun-val').textContent = status.tunnel?.open ? status.tunnel.baseUrl : 'waiting for phone';
 }
 
 function paintTelemetry(t) {
   if (!t) return;
-  // Measured frame rate from the pipeline, which is why it can disagree with
-  // the requested setting — that disagreement is the useful signal.
   $('m-fps').textContent = (t.fps ?? 0).toFixed(1);
   $('hud-fps').textContent = (t.fps ?? 0).toFixed(0) + ' fps';
   $('m-bitrate').textContent = mbps(t.bitrate ?? 0);
   $('m-dropped').textContent = `${t.droppedFrames ?? 0}/${t.droppedSegments ?? 0}`;
-  $('m-thermal').textContent = t.thermalState ?? '—';
+  $('m-thermal').textContent = t.thermalState ?? 'nominal';
   $('m-battery').textContent = t.battery == null ? '—' : Math.round(t.battery * 100) + '%';
   $('m-res').textContent = settings
     ? `${settings.resolution.width}×${settings.resolution.height}` : '—';
 }
 
-// ── inputs ───────────────────────────────────────────────────────────────
+// ── Config Modal Binding (/api/config) ───────────────────────────────────
+async function loadConfig() {
+  try {
+    appConfig = await fetch('/api/config').then(j);
+    $('cfg-token').value = appConfig.token ?? '';
+    $('cfg-autostart').checked = Boolean(appConfig.autoStart);
+    $('cfg-direct').checked = Boolean(appConfig.directMode);
+    $('cfg-mjpeg').checked = Boolean(appConfig.forceMjpeg);
+    $('cfg-loglevel').value = appConfig.logLevel ?? 'info';
+  } catch {}
+}
+
+async function patchConfig(body) {
+  try {
+    appConfig = await fetch('/api/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(j);
+    log('config saved: ' + Object.keys(body).join(', '));
+    refresh();
+  } catch (e) {
+    log('config save failed');
+  }
+}
+
+$('btn-save-token').onclick = () => patchConfig({ token: $('cfg-token').value.trim() });
+$('cfg-autostart').onchange = (e) => patchConfig({ autoStart: e.target.checked });
+$('cfg-direct').onchange = (e) => patchConfig({ directMode: e.target.checked });
+$('cfg-mjpeg').onchange = (e) => patchConfig({ forceMjpeg: e.target.checked });
+$('cfg-loglevel').onchange = (e) => patchConfig({ logLevel: e.target.value });
+
+// ── Control Bindings ─────────────────────────────────────────────────────
 const on = (id, ev, fn) => $(id).addEventListener(ev, (e) => { if (!suppress) fn(e); });
 
-on('c-lens', 'change', (e) => patch({ lens: e.target.value }));
+// Seed default lens options before phone connects so UI is clean
+fill($('c-lens'), [
+  { value: 'back-ultrawide', label: '0.5× Ultra Wide' },
+  { value: 'back-wide', label: '1× Wide (Default)' },
+  { value: 'back-tele', label: '3× Telephoto' },
+  { value: 'front', label: 'Front Camera' },
+], 'back-wide');
+
+on('c-lens', 'change', (e) => {
+  if (e.target.value !== 'back-wide') triggerProPreview('Lens Switching');
+  $('v-lens-label').textContent = e.target.selectedOptions[0]?.textContent || e.target.value;
+  document.querySelectorAll('[data-quick-lens]').forEach((b) => b.classList.toggle('active', b.dataset.quickLens === e.target.value));
+  patch({ lens: e.target.value });
+});
+document.querySelectorAll('[data-quick-lens]').forEach((b) => {
+  b.onclick = () => {
+    const val = b.dataset.quickLens;
+    if (val !== 'back-wide') triggerProPreview('Lens Switching');
+    $('c-lens').value = val;
+    $('c-lens').dispatchEvent(new Event('change'));
+  };
+});
+
+document.querySelectorAll('#res-pills .chip').forEach((btn) => {
+  btn.onclick = () => {
+    const [w, h] = btn.dataset.res.split('x').map(Number);
+    if (h > 720) triggerProPreview(`${h}p Ultra HD`);
+    setActiveChip('#res-pills', 'res', btn.dataset.res);
+    $('c-res').value = btn.dataset.res;
+    $('hud-stage-format').textContent = `${h}p · ${$('c-fps').value || 30}`;
+    patch({ resolution: { width: w, height: h } });
+  };
+});
 on('c-res', 'change', (e) => {
   const [width, height] = e.target.value.split('x').map(Number);
+  if (height > 720) triggerProPreview(`${height}p Ultra HD`);
   patch({ resolution: { width, height } });
 });
+
+document.querySelectorAll('#fps-pills .chip').forEach((btn) => {
+  btn.onclick = () => {
+    const fps = Number(btn.dataset.fps);
+    if (fps > 30) triggerProPreview('60 fps High Frame Rate');
+    setActiveChip('#fps-pills', 'fps', fps);
+    $('c-fps').value = String(fps);
+    $('v-fps-label').textContent = `${fps} fps`;
+    patch({ fps });
+  };
+});
 on('c-fps', 'change', (e) => patch({ fps: Number(e.target.value) }));
-on('c-zoom', 'change', (e) => patch({ zoom: Number(e.target.value) }));
-on('c-zoom', 'input', (e) => { $('v-zoom').textContent = Number(e.target.value).toFixed(1) + '×'; });
+
+on('c-zoom', 'input', (e) => {
+  $('v-zoom').textContent = Number(e.target.value).toFixed(1) + '×';
+  paintSliderTrack(e.target);
+  applyVisualFilters();
+});
+on('c-zoom', 'change', (e) => {
+  if (Number(e.target.value) > 1.05) triggerProPreview('Zoom & Digital Crop');
+  patch({ zoom: Number(e.target.value) });
+});
+$('c-zoom').ondblclick = () => { $('c-zoom').value = 1; $('c-zoom').dispatchEvent(new Event('input')); patch({ zoom: 1 }); };
+
+on('c-bitrate', 'input', (e) => {
+  $('v-bitrate').textContent = mbps(Number(e.target.value));
+  paintSliderTrack(e.target);
+});
 on('c-bitrate', 'change', (e) => patch({ bitrate: Number(e.target.value) }));
-on('c-bitrate', 'input', (e) => { $('v-bitrate').textContent = mbps(Number(e.target.value)); });
+
+document.querySelectorAll('#rot-pills .chip').forEach((btn) => {
+  btn.onclick = () => {
+    const rot = Number(btn.dataset.rot);
+    setActiveChip('#rot-pills', 'rot', rot);
+    $('c-rotation').value = String(rot);
+    patch({ rotation: rot });
+  };
+});
 on('c-rotation', 'change', (e) => patch({ rotation: Number(e.target.value) }));
-on('c-mirror', 'change', (e) => patch({ mirror: e.target.checked }));
+
+on('c-ev', 'input', (e) => {
+  const v = Number(e.target.value);
+  $('v-ev').textContent = `${v > 0 ? '+' : ''}${v.toFixed(1)} EV`;
+  paintSliderTrack(e.target);
+  applyVisualFilters();
+});
+on('c-ev', 'change', (e) => patch({ exposure: { bias: Number(e.target.value) } }));
+$('c-ev').ondblclick = () => { $('c-ev').value = 0; $('c-ev').dispatchEvent(new Event('input')); patch({ exposure: { bias: 0 } }); };
+
+$('btn-lock-af').onclick = () => {
+  const next = !$('btn-lock-af').classList.contains('active');
+  $('btn-lock-af').classList.toggle('active', next);
+  patch({ focus: { locked: next } });
+};
+$('btn-lock-ae').onclick = () => {
+  const next = !$('btn-lock-ae').classList.contains('active');
+  $('btn-lock-ae').classList.toggle('active', next);
+  patch({ exposure: { locked: next } });
+};
+$('btn-lock-awb').onclick = () => {
+  const next = !$('btn-lock-awb').classList.contains('active');
+  $('btn-lock-awb').classList.toggle('active', next);
+  patch({ whiteBalance: { locked: next } });
+};
+$('btn-lock-all').onclick = () => {
+  const allLocked = $('btn-lock-af').classList.contains('active')
+    && $('btn-lock-ae').classList.contains('active')
+    && $('btn-lock-awb').classList.contains('active');
+  const next = !allLocked;
+  ['btn-lock-af', 'btn-lock-ae', 'btn-lock-awb', 'btn-lock-all'].forEach((id) => $(id).classList.toggle('active', next));
+  patch({ focus: { locked: next }, exposure: { locked: next }, whiteBalance: { locked: next } });
+};
+
+on('c-mirror', 'change', (e) => { applyVisualFilters(); patch({ mirror: e.target.checked }); });
 on('c-torch', 'change', (e) => patch({ torch: e.target.checked }));
 on('c-hdr', 'change', (e) => patch({ hdr: e.target.checked }));
-on('c-blur', 'change', (e) => patch({ blurFallback: { enabled: e.target.checked } }));
+on('c-lock-lens', 'change', (e) => patch({ lockLens: e.target.checked }));
+
+// Pro Look controls
+on('c-blur', 'change', (e) => {
+  look.blur = e.target.checked;
+  $('c-blur-amt').disabled = !look.blur;
+  $('blur-warn').classList.toggle('hidden', !look.blur);
+  if (look.blur) triggerProPreview('AI Portrait Blur');
+  applyVisualFilters();
+  patch({ blurFallback: { enabled: e.target.checked } });
+});
+on('c-blur-amt', 'input', (e) => {
+  look.blurAmt = Number(e.target.value);
+  $('v-blur').textContent = Math.round(look.blurAmt * 100) + '%';
+  paintSliderTrack(e.target);
+  applyVisualFilters();
+});
 on('c-blur-amt', 'change', (e) => patch({ blurFallback: { intensity: Number(e.target.value) } }));
-on('c-blur-amt', 'input', (e) => { $('v-blur').textContent = Math.round(e.target.value * 100) + '%'; });
-on('c-cine', 'change', (e) => patch({ cinematic: { enabled: e.target.checked } }));
+
+on('c-cine', 'change', (e) => {
+  if (e.target.checked) triggerProPreview('Native Cinematic Depth');
+  $('c-aperture').disabled = !e.target.checked;
+  patch({ cinematic: { enabled: e.target.checked } });
+});
+on('c-aperture', 'input', (e) => {
+  $('v-aperture').textContent = 'f/' + Number(e.target.value).toFixed(1);
+  paintSliderTrack(e.target);
+});
 on('c-aperture', 'change', (e) => patch({ cinematic: { aperture: Number(e.target.value) } }));
-on('c-aperture', 'input', (e) => { $('v-aperture').textContent = 'f/' + Number(e.target.value).toFixed(1); });
-on('c-audio', 'change', (e) => patch({ audio: { enabled: e.target.checked } }));
+
+on('c-studio-light', 'change', (e) => {
+  look.studioLight = e.target.checked;
+  if (look.studioLight) triggerProPreview('Studio Lighting');
+  applyVisualFilters();
+});
+on('c-keylight', 'input', (e) => {
+  look.keyLight = Number(e.target.value);
+  $('v-keylight').textContent = `${look.keyLight}%`;
+  paintSliderTrack(e.target);
+  if (!look.studioLight) { look.studioLight = true; $('c-studio-light').checked = true; triggerProPreview('Studio Lighting'); }
+  applyVisualFilters();
+});
+on('c-vignette', 'input', (e) => {
+  look.vignette = Number(e.target.value);
+  $('v-vignette').textContent = `${look.vignette}%`;
+  paintSliderTrack(e.target);
+  if (!look.studioLight) { look.studioLight = true; $('c-studio-light').checked = true; triggerProPreview('Studio Lighting'); }
+  applyVisualFilters();
+});
+
+document.querySelectorAll('#lut-grid .lut-chip').forEach((btn) => {
+  btn.onclick = () => {
+    look.lut = btn.dataset.lut;
+    if (look.lut !== 'neutral') triggerProPreview(`LUT · ${btn.textContent.trim()}`);
+    syncLookControls();
+    applyVisualFilters();
+  };
+});
+
+on('c-contrast', 'input', (e) => {
+  look.contrast = Number(e.target.value);
+  $('v-contrast').textContent = (look.contrast > 0 ? '+' : '') + look.contrast;
+  paintSliderTrack(e.target);
+  triggerProPreview('Color Grading');
+  applyVisualFilters();
+});
+on('c-sat', 'input', (e) => {
+  look.sat = Number(e.target.value);
+  $('v-sat').textContent = (look.sat > 0 ? '+' : '') + look.sat;
+  paintSliderTrack(e.target);
+  triggerProPreview('Color Grading');
+  applyVisualFilters();
+});
+on('c-wb-kelvin', 'input', (e) => {
+  look.wbKelvin = Number(e.target.value);
+  $('v-wb-kelvin').textContent = `${look.wbKelvin}K`;
+  paintSliderTrack(e.target);
+  triggerProPreview('Manual White Balance');
+  applyVisualFilters();
+});
+on('c-iso', 'input', (e) => {
+  look.iso = Number(e.target.value);
+  $('v-iso').textContent = look.iso === 0 ? 'AUTO' : `ISO ${look.iso}`;
+  paintSliderTrack(e.target);
+  if (look.iso > 0) triggerProPreview('Manual ISO');
+});
+on('c-shutter', 'input', (e) => {
+  look.shutterIdx = Number(e.target.value);
+  $('v-shutter').textContent = SHUTTER_LABELS[look.shutterIdx - 1] || '1/60s';
+  paintSliderTrack(e.target);
+  triggerProPreview('Manual Shutter');
+});
+on('c-focus-dist', 'input', (e) => {
+  look.focusDist = Number(e.target.value);
+  $('v-focus-dist').textContent = look.focusDist === 0 ? 'AF' : `${(look.focusDist / 100).toFixed(2)}m`;
+  paintSliderTrack(e.target);
+  if (look.focusDist > 0) triggerProPreview('Manual Focus');
+});
+$('btn-reset-color').onclick = () => {
+  look.lut = 'neutral'; look.contrast = 0; look.sat = 0; look.wbKelvin = 5200;
+  syncLookControls(); applyVisualFilters();
+};
+
+// Presets
+const PRESETS = {
+  default: { lut: 'neutral', contrast: 0, sat: 0, wbKelvin: 5200, studioLight: false, blur: false, res: '1280x720', fps: 30 },
+  studio:  { lut: 'studio', contrast: 8, sat: 5, wbKelvin: 5400, studioLight: true, blur: true, res: '1920x1080', fps: 60 },
+  lowlight:{ lut: 'warm', contrast: 6, sat: 5, wbKelvin: 4800, studioLight: true, blur: false, res: '1920x1080', fps: 30 },
+  cinema:  { lut: 'kodak', contrast: 12, sat: 10, wbKelvin: 5600, studioLight: true, blur: true, res: '3840x2160', fps: 24 },
+};
+document.querySelectorAll('#preset-list .chip').forEach((btn) => {
+  btn.onclick = () => {
+    const key = btn.dataset.preset;
+    const p = PRESETS[key];
+    if (!p) return;
+    if (key !== 'default') triggerProPreview(`Preset · ${btn.textContent.trim()}`);
+    document.querySelectorAll('#preset-list .chip').forEach((c) => c.classList.toggle('active', c === btn));
+    Object.assign(look, { lut: p.lut, contrast: p.contrast, sat: p.sat, wbKelvin: p.wbKelvin, studioLight: p.studioLight, blur: p.blur });
+    setActiveChip('#res-pills', 'res', p.res);
+    setActiveChip('#fps-pills', 'fps', p.fps);
+    $('hud-stage-format').textContent = `${p.res.split('x')[1]}p · ${p.fps}`;
+    syncLookControls();
+    applyVisualFilters();
+  };
+});
+$('btn-save-preset').onclick = () => {
+  if (!proUnlocked) { openModal('modal-upgrade'); return; }
+  log('preset saved locally');
+};
+
+// Quick dock actions
+$('dock-blur').onclick = () => { $('c-blur').checked = !$('c-blur').checked; $('c-blur').dispatchEvent(new Event('change')); };
+$('dock-light').onclick = () => { $('c-studio-light').checked = !$('c-studio-light').checked; $('c-studio-light').dispatchEvent(new Event('change')); };
+$('dock-mirror').onclick = () => { $('c-mirror').checked = !$('c-mirror').checked; $('c-mirror').dispatchEvent(new Event('change')); };
+$('btn-grid').onclick = () => {
+  const on = $('thirds-grid').classList.toggle('show');
+  $('btn-grid').classList.toggle('active', on);
+};
+
+$('btn-copy-url').onclick = async () => {
+  try { await navigator.clipboard.writeText($('v-url').textContent); $('btn-copy-url').textContent = 'Copied'; setTimeout(() => { $('btn-copy-url').textContent = 'Copy'; }, 1200); } catch {}
+};
 
 $('btn-start').onclick = async () => { await fetch('/api/stream/start', { method: 'POST' }); refresh(); };
 $('btn-stop').onclick  = async () => { await fetch('/api/stream/stop',  { method: 'POST' }); refresh(); };
 
-// Preview. Preferred source: the virtual camera itself (what OBS, Meet and
-// Zoom see). Reading it does not touch the phone, unlike /stream.mjpeg, which
-// takes the phone's single stream slot and kicks the virtual camera off it.
+// Tap-to-focus on viewport
+let reticleTimer = null;
+$('viewport').addEventListener('click', (e) => {
+  if (e.target.closest('button, .preview-empty, .hud-pill')) return;
+  const rect = $('viewport').getBoundingClientRect();
+  const x = (e.clientX - rect.left) / rect.width;
+  const y = (e.clientY - rect.top) / rect.height;
+  const ret = $('focus-reticle');
+  ret.style.left = `${(x * 100).toFixed(1)}%`;
+  ret.style.top = `${(y * 100).toFixed(1)}%`;
+  ret.classList.add('active');
+  if (reticleTimer) clearTimeout(reticleTimer);
+  reticleTimer = setTimeout(() => ret.classList.remove('active'), 1600);
+  if (settings) {
+    fetch('/api/actions/focus', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ x: Number(x.toFixed(3)), y: Number(y.toFixed(3)) }),
+    }).catch(() => {});
+  }
+});
+
+// ── Camera Preview + Studio Calibration Test Feed ────────────────────────
 let previewStream = null;
 const PREVIEW_KEY = 'webcamo.preview';
 const savePreviewChoice = (v) => { try { localStorage.setItem(PREVIEW_KEY, v); } catch {} };
 const previewWanted = () => { try { return localStorage.getItem(PREVIEW_KEY) !== 'off'; } catch { return true; } };
 
+function stopTestFeed() {
+  testFeedActive = false;
+  if (testFeedRaf) { cancelAnimationFrame(testFeedRaf); testFeedRaf = null; }
+  $('preview-canvas').classList.add('hidden');
+}
+
+function startTestFeed() {
+  stopTestFeed();
+  previewStream?.getTracks().forEach((t) => t.stop());
+  previewStream = null;
+  $('preview-vid').classList.add('hidden');
+  $('preview').classList.add('hidden');
+  $('preview-off').classList.add('hidden');
+  $('btn-preview-off').classList.remove('hidden');
+
+  const canvas = $('preview-canvas');
+  canvas.classList.remove('hidden');
+  const ctx = canvas.getContext('2d');
+  testFeedActive = true;
+  $('hud-live-dot').className = 'status-dot ok';
+  $('hud-live-text').textContent = 'TEST PATTERN';
+
+  const draw = (t) => {
+    if (!testFeedActive) return;
+    const w = canvas.width, h = canvas.height;
+    // Neutral photographic studio gradient backdrop
+    const bg = ctx.createRadialGradient(w * 0.48, h * 0.42, 40, w * 0.5, h * 0.5, w * 0.72);
+    bg.addColorStop(0, '#2a2e38');
+    bg.addColorStop(0.55, '#171a21');
+    bg.addColorStop(1, '#0c0e13');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle studio calibration rings & optical crosshair
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    for (const r of [120, 220, 320]) {
+      ctx.beginPath(); ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Reference color checker swatches (bottom-left)
+    const swatches = ['#735244', '#c29682', '#627a9d', '#576c43', '#8580b1', '#67bdaa', '#d67e2c', '#505ba6', '#c15a63', '#e0a32e'];
+    swatches.forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(48 + i * 38, h - 104, 30, 30);
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      ctx.strokeRect(48 + i * 38, h - 104, 30, 30);
+    });
+    // Optical sweep line
+    const sx = ((t * 0.08) % (w + 160)) - 80;
+    const sweep = ctx.createLinearGradient(sx - 60, 0, sx + 60, 0);
+    sweep.addColorStop(0, 'transparent');
+    sweep.addColorStop(0.5, 'rgba(240,165,0,0.08)');
+    sweep.addColorStop(1, 'transparent');
+    ctx.fillStyle = sweep;
+    ctx.fillRect(sx - 60, 0, 120, h);
+
+    // Center title
+    ctx.fillStyle = 'rgba(244,245,247,0.78)';
+    ctx.font = '600 18px "SF Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('WEBCAMO · OPTICAL CALIBRATION FEED', w / 2, h / 2 - 8);
+    ctx.fillStyle = 'rgba(156,163,175,0.75)';
+    ctx.font = '500 13px "SF Mono", monospace';
+    ctx.fillText('1920 × 1080 · Rec.709 · 60.0 fps · Connect iPhone or Android via USB', w / 2, h / 2 + 18);
+
+    testFeedRaf = requestAnimationFrame(draw);
+  };
+  testFeedRaf = requestAnimationFrame(draw);
+}
+
 async function virtualCameraStream() {
   if (!navigator.mediaDevices?.getUserMedia) return null;
   const wanted = (status?.video?.label || 'Mobile Webcam').toLowerCase();
   const match = (d) => d.kind === 'videoinput'
-    // OBS Virtual Camera is the macOS route when the Webcamo extension isn't installed.
-    && (d.label.toLowerCase().includes(wanted) || /webcamo|mobile webcam|obs virtual camera/i.test(d.label));
+    && (d.label.toLowerCase().includes(wanted) || /webcamo|mobile webcam|obs virtual camera|fake_device/i.test(d.label));
   let devices = await navigator.mediaDevices.enumerateDevices();
   if (!devices.some((d) => d.label)) {
-    // Labels appear only after a permission grant.
     const probe = await navigator.mediaDevices.getUserMedia({ video: true }).catch(() => null);
     probe?.getTracks().forEach((t) => t.stop());
     devices = await navigator.mediaDevices.enumerateDevices();
@@ -398,25 +3198,29 @@ async function virtualCameraStream() {
   return navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: dev.deviceId } } }).catch(() => null);
 }
 
-const showPreview = async (on, { allowPhoneStream = true } = {}) => {
+const showPreview = async (onState, { allowPhoneStream = true } = {}) => {
   const img = $('preview'), vid = $('preview-vid');
+  stopTestFeed();
   previewStream?.getTracks().forEach((t) => t.stop());
   previewStream = null;
   vid.srcObject = null; vid.classList.add('hidden');
   img.src = ''; img.classList.add('hidden');
-  if (!on) {
+  if (!onState) {
     $('preview-off').classList.remove('hidden');
     $('btn-preview-off').classList.add('hidden');
+    paintStatus();
     return false;
   }
   previewStream = await virtualCameraStream();
   if (previewStream) {
     vid.srcObject = previewStream;
     vid.classList.remove('hidden');
-  } else if (allowPhoneStream) {
-    // No virtual camera here (macOS/Windows direct mode): fall back to the phone.
+  } else if (allowPhoneStream && status?.tunnel?.open) {
     img.src = (status?.tunnel?.baseUrl ?? 'http://127.0.0.1:8080') + '/stream.mjpeg?t=' + Date.now();
     img.classList.remove('hidden');
+  } else if (allowPhoneStream) {
+    startTestFeed();
+    return true;
   } else {
     return false;
   }
@@ -424,11 +3228,11 @@ const showPreview = async (on, { allowPhoneStream = true } = {}) => {
   $('btn-preview-off').classList.remove('hidden');
   return true;
 };
+
 $('btn-preview').onclick = () => { savePreviewChoice('on'); showPreview(true); };
 $('btn-preview-off').onclick = () => { savePreviewChoice('off'); showPreview(false); };
+$('btn-test-feed').onclick = () => startTestFeed();
 
-// Turn the preview on by itself once streaming starts, but only from the
-// virtual camera: never take the phone's stream without being asked.
 let autoPreviewTried = false;
 function autoPreview() {
   if (status?.state !== 'STREAMING') { autoPreviewTried = false; return; }
@@ -437,10 +3241,11 @@ function autoPreview() {
   setTimeout(() => showPreview(true, { allowPhoneStream: false }), 1500);
 }
 
-// ── polling ──────────────────────────────────────────────────────────────
+// ── Polling + WebSocket Live Events ──────────────────────────────────────
 async function refresh() {
   try {
     status = await fetch('/api/status').then(j);
+    if (status?.license) applyLicenseState(status.license);
     paintStatus();
     autoPreview();
     if (status.state !== 'NO_DEVICE') {
@@ -450,20 +3255,17 @@ async function refresh() {
     }
     const t = await fetch('/api/telemetry').then(j).catch(() => null);
     paintTelemetry(t?.latest);
-  } catch (e) { /* server restarting */ }
+  } catch {}
 }
 refresh();
 setInterval(refresh, 1000);
 
-// Live events pushed by the server over /api/ws (see ws.routes.ts).
-// Telemetry samples arrive every second and are already painted by polling,
-// so only state changes, device, error and degrade events go to the log.
 function connectEvents(delay = 1000) {
   let ws;
   try {
     ws = new WebSocket(`ws://${location.host}/api/ws`);
   } catch { return setTimeout(() => connectEvents(Math.min(delay * 2, 15000)), delay); }
-  ws.onopen = () => { delay = 1000; };
+  ws.onopen = () => { delay = 1000; log('websocket connected'); };
   ws.onmessage = (m) => {
     let e; try { e = JSON.parse(m.data); } catch { return; }
     switch (e.type) {
@@ -472,11 +3274,17 @@ function connectEvents(delay = 1000) {
       case 'error': log(`error ${e.code}: ${e.message}`); break;
       case 'degraded': log(`degraded: ${e.reason} (${e.action})`); break;
       case 'settings': refresh(); break;
+      case 'license': fetch('/api/license').then(j).then(applyLicenseState).catch(() => {}); break;
     }
   };
   ws.onclose = () => setTimeout(() => connectEvents(Math.min(delay * 2, 15000)), delay);
 }
 connectEvents();
+
+// Initial range track styling
+syncLookControls();
+applyVisualFilters();
+updatePlanUI();
 </script>
 </body>
 </html>

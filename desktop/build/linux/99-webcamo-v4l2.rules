@@ -1,0 +1,2 @@
+# Grant the active desktop user access to Webcamo's virtual camera without needing a logout/re-login.
+KERNEL=="video9", SUBSYSTEM=="video4linux", TAG+="uaccess", MODE="0660", GROUP="video"

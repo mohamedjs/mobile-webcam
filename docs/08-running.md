@@ -9,7 +9,7 @@ Everything you need to go from a fresh checkout to a working webcam. Read §1 an
 
 | Requirement | Why | How to check |
 |---|---|---|
-| Ubuntu 22.04+ (24.04 verified) | v4l2loopback + PipeWire | `lsb_release -d` |
+| Ubuntu 22.04+ (24.04 verified) | v4l2loopback | `lsb_release -d` |
 | Node.js 22+ | The desktop service | `node -v` |
 | A Mac **or** an Expo account | Xcode cannot run on Linux | — |
 | Paid Apple Developer account | A free account expires builds after 7 days | [developer.apple.com](https://developer.apple.com) |
@@ -38,13 +38,12 @@ Then the privileged step. It prints each action and asks before running it:
 npm run setup:linux
 ```
 
-This does five things:
+This does four things:
 
 1. Verifies packages, printing an exact `apt install` line for anything missing.
 2. Writes `/etc/modprobe.d/mobile-webcam.conf` so `/dev/video9` is stable across reboots.
 3. Loads `v4l2loopback` as **"Mobile Webcam"**.
 4. Pins the device format — without this the second stream start fails (§7.4).
-5. Creates the PipeWire null sink that becomes your virtual microphone.
 
 Verify:
 
@@ -119,10 +118,10 @@ Do this once, in order. Step 3 is the one that silently breaks everything if ski
 Launch **mobile_webcam**. You land on the camera screen: a live preview, lens
 pills along the bottom, and a **Start server** button.
 
-### Step 2 — Grant camera and microphone
+### Step 2 — Grant camera access
 
-iOS prompts on first launch. Tap **Allow** for both. If you tapped "Don't Allow",
-go to Settings → mobile_webcam and switch them back on.
+iOS prompts on first launch. Tap **Allow**. If you tapped "Don't Allow",
+go to Settings → mobile_webcam and switch Camera back on.
 
 ### Step 3 — Grant Local Network ← the critical one
 
@@ -219,7 +218,6 @@ Then pick the devices in whatever app you use.
 ### OBS Studio
 
 - **Camera:** Sources → *Video Capture Device (V4L2)* → **Mobile Webcam**
-- **Microphone:** Settings → Audio → Mic/Auxiliary → **Mobile_Webcam_Mic**
 
 **Lower-latency alternative:** OBS can read the phone directly, skipping
 v4l2loopback and ffmpeg. Sources → *Media Source*, uncheck **Local File**, and
@@ -235,7 +233,6 @@ client at a time, so stop the pipeline first (**Stop** in the control UI).
 ### Google Meet / Chrome
 
 - **Camera:** Mobile Webcam
-- **Microphone:** Monitor of Mobile_Webcam_Mic
 
 Chrome enumerates devices **when the page loads**. Start the service before
 opening the tab, or reload it.
@@ -288,15 +285,6 @@ filters itself to what remains.
 **Free alternative on any device:** while streaming, open Control Centre, tap
 **Video Effects**, and turn on **Portrait**. That is iOS's own blur, costs
 nothing, and needs no code.
-
-### Microphone
-
-**Audio** settings: on/off, sample rate, mono/stereo, and a live level meter.
-Audio is muxed with video in the same container, so it stays in sync — expect
-under 100 ms drift after 30 minutes.
-
-Turning the mic off leaves the virtual device in place; your laptop's own
-microphone keeps working normally.
 
 ### Focus and exposure
 
@@ -435,7 +423,7 @@ side to update. They must match exactly.
 # ~/.config/systemd/user/mobile-webcam.service
 [Unit]
 Description=mobile_webcam desktop service
-After=graphical-session.target pipewire.service
+After=graphical-session.target
 
 [Service]
 Type=simple
@@ -453,8 +441,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now mobile-webcam
 ```
 
-It must be a **user** service. A system service cannot reach your PipeWire
-session, so the microphone would not work.
+It runs as a **user** service alongside your graphical session.
 
 ---
 
@@ -470,6 +457,6 @@ session, so the microphone would not work.
 | `token` | `""` | Pairing code from the phone |
 | `autoStart` | `true` | Stream as soon as the phone is ready |
 | `forceMjpeg` | `false` | Diagnostic fallback profile |
-| `directMode` | `false` | Skip v4l2/audio; OBS reads the phone directly |
+| `directMode` | `false` | Skip virtual camera; OBS reads the phone directly |
 | `logLevel` | `info` | `trace` · `debug` · `info` · `warn` · `error` |
 | `devicePollMs` | 2000 | How often to look for the phone |

@@ -35,7 +35,6 @@ mobile/
 │   │   ├── _layout.tsx
 │   │   ├── video.tsx
 │   │   ├── cinematic.tsx
-│   │   ├── audio.tsx
 │   │   └── advanced.tsx
 │   ├── connection.tsx                    # pairing code, server status
 │   └── diagnostics.tsx                   # telemetry, logs, self-test
@@ -79,21 +78,12 @@ mobile/
 │   │   │   ├── hooks/useCinematic.ts
 │   │   │   └── types.ts
 │   │   │
-│   │   ├── audio/
-│   │   │   ├── index.ts
-│   │   │   ├── components/
-│   │   │   │   ├── MicToggle.tsx
-│   │   │   │   ├── InputLevelMeter.tsx
-│   │   │   │   └── AudioQualityPicker.tsx
-│   │   │   ├── hooks/useAudioLevels.ts
-│   │   │   └── types.ts
-│   │   │
 │   │   ├── connection/
 │   │   │   ├── index.ts
 │   │   │   ├── components/
 │   │   │   │   ├── PairingCode.tsx
 │   │   │   │   ├── ServerAddress.tsx
-│   │   │   │   └── PermissionGate.tsx     # camera/mic/local-network
+│   │   │   │   └── PermissionGate.tsx     # camera/local-network
 │   │   │   ├── hooks/
 │   │   │   │   ├── usePermissions.ts
 │   │   │   │   └── usePairingToken.ts
@@ -232,7 +222,6 @@ interface SettingsStore {
 | `/` | Full-bleed preview, lens pills, zoom slider, big Start/Stop, status badge, connected-client count. |
 | `/settings/video` | Resolution, fps, bitrate, stabilisation, HDR, mirror, rotation. Restart-requiring rows are marked. |
 | `/settings/cinematic` | Cinematic toggle, aperture slider, live preview. On unsupported devices: an explanation plus the fallback blur panel. |
-| `/settings/audio` | Mic on/off, sample rate, channels, bitrate, live level meter. |
 | `/settings/advanced` | Port, token regeneration, MJPEG fallback toggle, log level, factory reset. |
 | `/connection` | Pairing code, permission checklist with deep links to Settings.app, server bind state. |
 | `/diagnostics` | Live fps/bitrate/drops, thermal state, battery, last 200 log lines, "Run self-test". |
@@ -245,7 +234,6 @@ which one is missing with a direct link to `Settings.app`.
 | Permission | Failure mode if denied |
 |---|---|
 | Camera | No video. Obvious. |
-| Microphone | Video works, audio silently absent. |
 | **Local Network** | **`NWListener` fails to bind. The app looks healthy and the desktop sees `Connection reset by peer`.** |
 
 The Local Network case is the highest-value diagnostic in the whole app. On bind

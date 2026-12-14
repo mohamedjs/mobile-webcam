@@ -121,13 +121,7 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
         "maxAperture" to 16.0
       ),
       "stabilization" to stabilization,
-      "hdr" to false,
-      // Audio capture is not implemented on Android yet.
-      "audio" to mapOf(
-        "supported" to false,
-        "sampleRates" to listOf(48000),
-        "maxChannels" to 1
-      )
+      "hdr" to false
     )
   }
 

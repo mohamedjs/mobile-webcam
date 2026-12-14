@@ -28,8 +28,6 @@ class Telemetry(private val context: Context? = null) {
     private set
   var clients: Int = 0
     private set
-  var audioLevel: Float = 0.0f
-    private set
 
   fun recordFrame(byteCount: Int) {
     synchronized(lock) {
@@ -49,10 +47,6 @@ class Telemetry(private val context: Context? = null) {
 
   fun setClientsCount(count: Int) {
     synchronized(lock) { clients = count }
-  }
-
-  fun setAudio(level: Float) {
-    synchronized(lock) { audioLevel = level }
   }
 
   fun reset() {
@@ -121,8 +115,7 @@ class Telemetry(private val context: Context? = null) {
         "droppedSegments" to droppedSegments,
         "thermalState" to thermalState,
         "battery" to battery,
-        "clients" to clients,
-        "audioLevel" to audioLevel.toDouble()
+        "clients" to clients
       )
     }
   }

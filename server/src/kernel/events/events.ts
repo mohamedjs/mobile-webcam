@@ -4,6 +4,7 @@ import type {
   PipelineState,
   Settings,
 } from '@mobile-webcam/shared';
+import type { EntitlementState } from '@mobile-webcam/licensing';
 
 /**
  * The exhaustive event union. Events are FACTS about things that already
@@ -21,12 +22,11 @@ export type AppEvent =
   | { type: 'phone.protocol.mismatch'; expected: number; actual: number }
   | { type: 'video.device.ready'; path: string; label: string }
   | { type: 'video.device.lost'; path: string }
-  | { type: 'audio.sink.ready'; sinkName: string; moduleId: number }
-  | { type: 'audio.sink.lost'; sinkName: string }
   | { type: 'pipeline.state.changed'; from: PipelineState; to: PipelineState }
   | { type: 'pipeline.error'; code: string; message: string; fatal: boolean }
   | { type: 'telemetry.sample'; sample: MetricsSample }
-  | { type: 'telemetry.degraded'; reason: 'thermal' | 'drops'; action: string };
+  | { type: 'telemetry.degraded'; reason: 'thermal' | 'drops'; action: string }
+  | { type: 'license.changed'; tier: EntitlementState; proUnlocked: boolean; previewSecondsLeft: number };
 
 export type AppEventType = AppEvent['type'];
 

@@ -1,7 +1,7 @@
 {
   "name": "webcamo-desktop",
   "productName": "Webcamo",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Webcamo desktop app: control dashboard for the Webcamo phone-as-webcam daemon",
   "homepage": "https://mohamedjs.github.io/mobile-webcam/",
   "desktopName": "webcamo-desktop.desktop",
@@ -25,6 +25,8 @@
     "appId": "com.webcamo.desktop",
     "productName": "Webcamo",
     "publish": null,
+    "afterPack": "scripts/after-pack.js",
+    "afterSign": "scripts/after-sign.js",
     "directories": {
       "buildResources": "build",
       "output": "release"
@@ -54,10 +56,35 @@
       "maintainer": "Webcamo <webcamo@users.noreply.github.com>",
       "synopsis": "Use your phone as a webcam",
       "artifactName": "${productName}-${version}-${arch}.${ext}",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "icon": "build/icons"
     },
     "deb": {
-      "packageName": "webcamo-desktop"
+      "packageName": "webcamo-desktop",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "v4l2loopback-dkms",
+        "v4l2loopback-utils",
+        "ffmpeg",
+        "usbmuxd",
+        "libusbmuxd-tools",
+        "adb"
+      ],
+      "afterInstall": "build/linux/after-install.tpl",
+      "afterRemove": "build/linux/after-remove.tpl",
+      "fpm": [
+        "build/linux/webcamo-v4l2loopback.conf=/etc/modprobe.d/webcamo.conf",
+        "build/linux/webcamo-modules-load.conf=/etc/modules-load.d/webcamo.conf",
+        "build/linux/99-webcamo-v4l2.rules=/etc/udev/rules.d/99-webcamo-v4l2.rules"
+      ]
     },
     "win": {
       "target": [
@@ -72,7 +99,9 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/windows/installer.nsh"
     },
     "mac": {
       "target": [
@@ -85,7 +114,15 @@
         }
       ],
       "category": "public.app-category.video",
-      "identity": null,
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/macos/entitlements.mac.plist",
+      "entitlementsInherit": "build/macos/entitlements.mac.inherit.plist",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Webcamo uses camera permissions to preview and publish your phone's video feed.",
+        "NSSystemExtensionUsageDescription": "Webcamo installs a CoreMediaIO camera extension so your phone appears as a native webcam.",
+        "OSBundleUsageDescription": "Webcamo installs a CoreMediaIO camera extension so your phone appears as a native webcam."
+      },
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     }
   }

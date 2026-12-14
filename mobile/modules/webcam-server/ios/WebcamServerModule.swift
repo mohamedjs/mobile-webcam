@@ -184,15 +184,6 @@ public final class WebcamServerModule: Module {
     guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
       throw SettingError.permission("Camera access denied")
     }
-
-    if store.current.audio.enabled {
-      let mic = AVCaptureDevice.authorizationStatus(for: .audio)
-      if mic == .notDetermined {
-        let sem = DispatchSemaphore(value: 0)
-        AVCaptureDevice.requestAccess(for: .audio) { _ in sem.signal() }
-        sem.wait()
-      }
-    }
   }
 
   /// Rebuild the capture with new settings, synchronously.

@@ -277,7 +277,7 @@ async function runSelfTest() {
     await win.webContents.executeJavaScript(`location.href = 'https://example.com/'; 1`);
     await sleep(1000);
     const stayed = win.webContents.getURL().startsWith(ORIGIN);
-    const pass = r.title === 'mobile_webcam' && r.ws === 'open' && r.status === 200 && r.popupBlocked && !r.node && stayed;
+    const pass = (r.title === 'Webcamo' || r.title === 'mobile_webcam') && r.ws === 'open' && r.status === 200 && r.popupBlocked && !r.node && stayed;
     await finish(pass, JSON.stringify({ ...r, navigationBlocked: stayed, childPid: child?.pid ?? null }));
   } catch (e) {
     await finish(false, `executeJavaScript failed: ${e.message}`);
@@ -321,8 +321,7 @@ if (!app.requestSingleInstanceLock()) {
     log(`Webcamo desktop ${app.getVersion()} (electron ${process.versions.electron}); log: ${logPath}`);
 
     // The only browser permission the dashboard gets: video capture, so its
-    // preview can show the virtual camera. Never the microphone, never other
-    // origins, never anything else.
+    // preview can show the virtual camera. Deny all other media types and origins.
     const isDashboard = (url) => { try { return new URL(url).origin === ORIGIN; } catch { return false; } };
     session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
       const videoOnly = perm === 'media'

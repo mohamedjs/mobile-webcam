@@ -19,15 +19,6 @@ enum EncoderSettings {
     ]
   }
 
-  static func audio(sampleRate: Int, channels: Int, bitrate: Int) -> [String: Any] {
-    [
-      AVFormatIDKey: kAudioFormatMPEG4AAC,
-      AVSampleRateKey: sampleRate,
-      AVNumberOfChannelsKey: channels,
-      AVEncoderBitRateKey: bitrate,
-    ]
-  }
-
   /// 100 ms fragments. AVAssetWriter hands every fragment over XPC from the
   /// system media daemon; at 22 ms (~45 a second) that daemon ran at ~73% CPU
   /// and was the main reason the phone overheated. 100 ms keeps the added
