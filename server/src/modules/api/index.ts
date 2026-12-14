@@ -11,6 +11,7 @@ import type { DiscoveryModule } from '../discovery/index.js';
 import type { TunnelModule } from '../tunnel/index.js';
 import type { DeviceControlModule } from '../device-control/index.js';
 import type { VideoDeviceModule } from '../video-device/index.js';
+import type { LicensingModule } from '../licensing/index.js';
 import type { PipelineModule } from '../pipeline/index.js';
 import type { TelemetryModule } from '../telemetry/index.js';
 import { registerApiRoutes } from './routes/api.routes.js';
@@ -24,6 +25,7 @@ export interface ApiDeps {
   tunnel: TunnelModule;
   control: DeviceControlModule;
   video: VideoDeviceModule;
+  licensing: LicensingModule;
   pipeline: PipelineModule;
   telemetry: TelemetryModule;
 }

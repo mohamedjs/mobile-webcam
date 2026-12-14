@@ -3,12 +3,15 @@
 
 const REPO = "mohamedjs/mobile-webcam";
 const FALLBACK_VERSION = "v0.1.0";
+// Single config constant for Pro checkout (replace with live Creem.io checkout link).
+const PRO_CHECKOUT_URL = "https://creem.io/checkout/REPLACE_WITH_CREEM_PRODUCT_ID";
 
 const T = {
   ar: {
     "nav.demo": "الديمو",
     "nav.how": "إزاي",
     "nav.download": "التحميل",
+    "nav.pricing": "الأسعار",
     "nav.features": "المميزات",
     "nav.faq": "أسئلة",
 
@@ -69,6 +72,29 @@ const T = {
     "mobile.ios.app": "ابنيه من الكود (Xcode)",
     "mobile.ios.note": "وصّل الآيفون بكابل Lightning أو USB-C ودوس Trust This Computer.",
 
+    "price.kick": "الأسعار",
+    "price.title": "جرّب Pro مجانًا 7 أيام. وادفع مرة واحدة لو عجبك.",
+    "price.sub": "أول ما تفتح برنامج الكمبيوتر بتاخد 7 أيام كاملة لكل مميزات Pro من غير كارت. بعدها بتكمل مجانًا للأبد على 720p30 من غير أي علامة مائية، أو تفتح Pro للأبد بـ $30 مرة واحدة.",
+    "price.free.title": "مجاني",
+    "price.free.badge": "للأبد",
+    "price.free.per": "للأبد",
+    "price.free.f1": "720p بـ 30 فريم بالكابل",
+    "price.free.f2": "بدون أي علامة مائية للأبد",
+    "price.free.f3": "تجربة Pro كاملة لمدة 7 أيام تلقائيًا",
+    "price.free.f4": "معاينة 10 ثواني لمميزات Pro في أي وقت",
+    "price.free.f5": "كاميرا محلية بالكامل 100% على جهازك",
+    "price.free.cta": "حمّل النسخة المجانية",
+    "price.pro.title": "Webcamo Pro",
+    "price.pro.badge": "دفعة واحدة",
+    "price.pro.per": "مرة واحدة · بدون اشتراك",
+    "price.pro.f1": "دقة 1080p و 4K لحد 60 فريم",
+    "price.pro.f2": "عزل الخلفية بالذكاء وإضاءة الاستوديو",
+    "price.pro.f3": "فلاتر LUTs وتعديل الألوان والتحكم اليدوي",
+    "price.pro.f4": "تبديل العدسات والزوم وحفظ الإعدادات",
+    "price.pro.f5": "حتى 3 أجهزة (ماك، ويندوز، لينكس) · ترخيص أوفلاين",
+    "price.pro.cta": "اشترِ Pro للأبد — $30",
+    "price.pro.note": "مفتاح الترخيص بيوصل فورًا بالإيميل · ضمان استرجاع 14 يوم · انقل الترخيص بين أجهزتك بسهولة.",
+
     "feat.kick": "ليه بيشتغل كويس",
     "feat.title": "معمول للمكالمات الطويلة",
     "feat.sub": "من غير واي فاي بيقطع، ولا أكونت، ولا cloud في النص.",
@@ -101,12 +127,16 @@ const T = {
     "final.title": "وصّل الكابل. الكاميرا جاهزة.",
     "final.sub": "نزّل برنامج الكمبيوتر، افتح Webcamo على الموبايل، واختاره في المكالمة الجاية.",
     "final.cta": "نزّل Webcamo",
-    "foot.copy": "مفتوح المصدر على GitHub.",
+    "foot.copy": "كاميرا ويب محلية خاصة لماك وويندوز ولينكس.",
+    "foot.terms": "الشروط",
+    "foot.privacy": "الخصوصية",
+    "foot.refund": "سياسة الاسترجاع (14 يوم)",
   },
   en: {
     "nav.demo": "Demo",
     "nav.how": "How",
     "nav.download": "Download",
+    "nav.pricing": "Pricing",
     "nav.features": "Features",
     "nav.faq": "FAQ",
 
@@ -167,6 +197,29 @@ const T = {
     "mobile.ios.app": "Build it from the source (Xcode)",
     "mobile.ios.note": "Plug the iPhone in with a Lightning or USB-C cable and tap Trust This Computer.",
 
+    "price.kick": "pricing",
+    "price.title": "Start with a 7-day Pro trial. Pay once if you love it.",
+    "price.sub": "Every desktop install includes 7 full days of Pro unlocked — no card required. After that, stay Free forever at 720p30 with zero watermark, or unlock Pro once for $30.",
+    "price.free.title": "Free",
+    "price.free.badge": "Forever",
+    "price.free.per": "forever",
+    "price.free.f1": "720p at 30 fps over USB",
+    "price.free.f2": "Zero watermark — ever",
+    "price.free.f3": "Full 7-day Pro trial on first launch",
+    "price.free.f4": "10-second live preview of Pro tools anytime",
+    "price.free.f5": "100% local & private camera-only stream",
+    "price.free.cta": "Download Free",
+    "price.pro.title": "Webcamo Pro",
+    "price.pro.badge": "One-time",
+    "price.pro.per": "once · no subscription",
+    "price.pro.f1": "1080p & 4K up to 60 fps",
+    "price.pro.f2": "AI Portrait Blur & Studio Lighting",
+    "price.pro.f3": "LUTs, color grading & manual exposure/focus/WB",
+    "price.pro.f4": "Multi-lens switching, zoom/crop & saved presets",
+    "price.pro.f5": "Up to 3 computers (Mac, Windows, Linux) · offline key",
+    "price.pro.cta": "Buy Pro Forever — $30",
+    "price.pro.note": "Instant license key by email · 14-day no-questions-asked refund · deactivate & move devices anytime.",
+
     "feat.kick": "why it works",
     "feat.title": "Made for long calls",
     "feat.sub": "No flaky Wi-Fi, no account, no cloud in the middle.",
@@ -199,7 +252,10 @@ const T = {
     "final.title": "Plug in the cable. The camera is ready.",
     "final.sub": "Install the desktop app, open Webcamo on your phone, and pick it in your next call.",
     "final.cta": "Download Webcamo",
-    "foot.copy": "open source on GitHub.",
+    "foot.copy": "Private USB camera for Mac, Windows & Linux.",
+    "foot.terms": "Terms",
+    "foot.privacy": "Privacy",
+    "foot.refund": "Refund Policy (14 days)",
   },
 };
 
@@ -395,6 +451,8 @@ document.addEventListener("DOMContentLoaded", () => {
   applyLanguage(currentLang);
   setupOSHighlight();
   setupClipboard();
+  const buyCta = $("#cta-buy-pro");
+  if (buyCta) buyCta.href = PRO_CHECKOUT_URL;
   fetchLatestRelease();
 
   $$("#lang button").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.value)));

@@ -182,12 +182,14 @@ Options:
     }
   }
 
+  await app.licensing.start();
   await app.api.start(config.controlPort);
   app.telemetry.start();
   app.discovery.start();
 
   // Reverse of startup order.
   app.shutdown.register('api', () => app.api.stop());
+  app.shutdown.register('licensing', () => app.licensing.stop());
   app.shutdown.register('telemetry', () => app.telemetry.stop());
   app.shutdown.register('discovery', () => app.discovery.stop());
   app.shutdown.register('pipeline', () => app.pipeline.shutdown());

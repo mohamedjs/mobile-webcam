@@ -5,11 +5,20 @@ import {
   type SettingsPatch,
   type StreamProfile,
 } from '@mobile-webcam/shared';
+import {
+  FREE_MAX_FPS,
+  checkPatchEntitlement,
+  clampLookForTier,
+  clampSettingsForTier,
+  hasProAccess,
+  type EntitlementState,
+} from '@mobile-webcam/licensing';
 import type { EventBus } from '../../kernel/events/EventBus.js';
 import type { Logger } from '../../kernel/logging/logger.js';
 import { AppError } from '../../kernel/errors/AppError.js';
 import type { AppConfig } from '../config/index.js';
 import type { DeviceControlModule } from '../device-control/index.js';
+import type { LicensingModule } from '../licensing/index.js';
 import type { TunnelModule } from '../tunnel/index.js';
 import type { VideoDeviceModule } from '../video-device/index.js';
 import { buildFfmpegArgs } from './domain/FfmpegArgs.js';
@@ -39,6 +48,7 @@ export class PipelineModule {
   readonly #tunnel: TunnelModule;
   readonly #control: DeviceControlModule;
   readonly #video: VideoDeviceModule;
+  readonly #licensing: LicensingModule | undefined;
   readonly #ffmpeg: FfmpegProcess;
   readonly #placeholder: PlaceholderFeed;
   readonly #streamProxy: StreamProxy;
@@ -65,6 +75,7 @@ export class PipelineModule {
     tunnel: TunnelModule;
     control: DeviceControlModule;
     video: VideoDeviceModule;
+    licensing?: LicensingModule;
     /** Override the output platform (tests write to a null sink). */
     outputPlatform?: 'linux' | 'darwin' | 'win32';
   }) {
@@ -74,6 +85,7 @@ export class PipelineModule {
     this.#tunnel = deps.tunnel;
     this.#control = deps.control;
     this.#video = deps.video;
+    this.#licensing = deps.licensing;
     this.#outputPlatform = deps.outputPlatform;
     this.#ffmpeg = new FfmpegProcess({ log: this.#log });
     this.#placeholder = new PlaceholderFeed({ log: this.#log });
@@ -90,6 +102,35 @@ export class PipelineModule {
       this.#deviceAttached = false;
       this.#clearReadyRetry();
       void this.#onDeviceDisconnected();
+    });
+    this.#bus.on('license.changed', (e) => {
+      if (!e.proUnlocked && this.#state === 'STREAMING') {
+        void this.#enforceFreeCapsLive();
+      }
+    });
+  }
+
+  get #entitlement(): EntitlementState {
+    return this.#licensing?.entitlementState ?? 'pro';
+  }
+
+  async #enforceFreeCapsLive(): Promise<void> {
+    const current = this.#control.settings;
+    if (!current || hasProAccess(this.#entitlement)) return;
+    const { settings: clamped, clampedFields } = clampSettingsForTier(current, 'free');
+    if (clampedFields.length === 0) return;
+    this.#log.info({ clampedFields }, 'entitlement dropped to Free; reverting Pro settings to 720p30');
+    const patch: SettingsPatch = {};
+    if (clampedFields.includes('resolution')) patch.resolution = clamped.resolution;
+    if (clampedFields.includes('fps')) patch.fps = clamped.fps;
+    if (clampedFields.includes('blurFallback')) patch.blurFallback = clamped.blurFallback;
+    if (clampedFields.includes('cinematic')) patch.cinematic = clamped.cinematic;
+    if (clampedFields.includes('zoom')) patch.zoom = clamped.zoom;
+    if (clampedFields.includes('exposure')) patch.exposure = clamped.exposure;
+    if (clampedFields.includes('focus')) patch.focus = clamped.focus;
+    if (clampedFields.includes('whiteBalance')) patch.whiteBalance = clamped.whiteBalance;
+    await this.applySettings(patch, 'auto').catch((err) => {
+      this.#log.warn({ err }, 'failed to re-clamp phone settings on Free fallback');
     });
   }
 
@@ -211,23 +252,36 @@ export class PipelineModule {
 
     await this.#placeholder.stop();
     await this.#video.ensure();
-    this.#lastKnownResolution = settings.resolution;
+
+    // Enforce tier caps in the pipeline itself (Free caps at 720p30 and disables Pro effects).
+    const tier = this.#entitlement;
+    const { settings: effective, clampedFields } = clampSettingsForTier(settings, tier);
+    if (clampedFields.length > 0) {
+      this.#log.info({ tier, clampedFields }, 'clamping stream output to Free tier (720p30)');
+    }
+    this.#lastKnownResolution = effective.resolution;
 
     // Must happen BEFORE ffmpeg opens the device. docs/06 §2.3.
     // forceFormat retries: the placeholder we just killed can still hold the
     // node briefly, and set-caps against a held node silently does nothing.
     const pinned = await this.#video.forceFormat(
-      settings.resolution.width,
-      settings.resolution.height,
-      settings.fps,
+      effective.resolution.width,
+      effective.resolution.height,
+      effective.fps,
     );
 
     // Scale to what the device REALLY is, not what we asked for. A mismatch
     // does not error — it shears the picture. docs/08 §7.2c.
-    const outputSize = pinned ?? settings.resolution;
-    if (outputSize.width !== settings.resolution.width) {
+    const rawOutputSize = pinned ?? effective.resolution;
+    const outputSize = hasProAccess(tier)
+      ? rawOutputSize
+      : {
+          width: Math.min(rawOutputSize.width, 1280),
+          height: Math.min(rawOutputSize.height, 720),
+        };
+    if (outputSize.width !== effective.resolution.width) {
       this.#log.warn(
-        { requested: settings.resolution, actual: outputSize },
+        { requested: effective.resolution, actual: outputSize },
         'device format differs from the requested resolution; scaling to the device',
       );
     }
@@ -242,15 +296,18 @@ export class PipelineModule {
       baseUrl = `http://127.0.0.1:${proxyPort}`;
     }
 
+    const activeLook = this.#licensing ? clampLookForTier(this.#licensing.look, tier) : undefined;
     const args = buildFfmpegArgs({
       profile: this.profile,
       baseUrl,
       token: this.profile === 'fmp4' ? '' : this.#config.token,
-      settings,
+      settings: effective,
       outputSize,
+      ...(!hasProAccess(tier) ? { maxFps: FREE_MAX_FPS } : {}),
+      ...(activeLook && hasProAccess(tier) ? { look: activeLook } : {}),
       // iOS mirrors in AVCaptureConnection; Android's encoder surface cannot,
       // so the desktop flips the picture for it.
-      mirror: this.#platform === 'android' && settings.mirror,
+      mirror: this.#platform === 'android' && effective.mirror,
       targets: {
         videoDevice: this.#video.path,
         ...(this.#outputPlatform ? { platform: this.#outputPlatform } : {}),
@@ -390,6 +447,16 @@ export class PipelineModule {
 
   async #applySettings(patch: SettingsPatch, source: 'user' | 'auto'): Promise<void> {
     if (source === 'user') {
+      // Server-side Pro entitlement gate: Free caps at 720p30 and disables Pro features.
+      if (this.#licensing && this.#control.settings) {
+        const check = checkPatchEntitlement(patch, this.#control.settings, this.#entitlement);
+        if (!check.allowed) {
+          throw new AppError({
+            code: 'pro_required',
+            message: check.message,
+          });
+        }
+      }
       // The user chose a quality by hand; do not "restore" over it later.
       this.#preDegrade = null;
       this.clearDegraded();

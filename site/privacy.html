@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — Webcamo</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="stylesheet" href="./notebook.css" />
+  <link rel="stylesheet" href="./site.css" />
+</head>
+<body>
+<nav class="nav">
+  <div class="wrap nav-in">
+    <a href="./index.html" class="brand"><img src="./assets/logo.png" alt="" class="logo" width="34" height="34" /><span>Webcamo</span></a>
+    <div class="nav-actions">
+      <a class="btn sm" href="./index.html">Back to Home</a>
+    </div>
+  </div>
+</nav>
+
+<main class="legal-wrap">
+  <article class="card legal-card">
+    <span class="kick">privacy</span>
+    <h1>Privacy Policy</h1>
+    <p class="hint">Last updated: December 2026</p>
+
+    <h2>1. Zero Cloud Video — Local Only</h2>
+    <p>Webcamo is camera-only software designed to run locally between your phone and your computer over USB (`127.0.0.1`). <strong>No camera frames, images, or video streams ever leave your desk, touch our servers, or get written to disk.</strong></p>
+
+    <h2>2. No Microphone Access</h2>
+    <p>Webcamo does not request microphone permission, does not capture audio, and does not create virtual audio devices.</p>
+
+    <h2>3. What Minimal Data Is Processed for Licensing &amp; Trial</h2>
+    <ul>
+      <li><strong>7-Day Trial:</strong> On first desktop launch, Webcamo computes a one-way SHA-256 hash of a local machine identifier to track your 7-day Pro trial. Raw hardware IDs, usernames, and personal files are never transmitted.</li>
+      <li><strong>Pro License Activation:</strong> When you enter a license key, the desktop app sends your license key, the SHA-256 machine fingerprint hash, and a generic OS/device label to our license server to validate activation limits (up to 3 devices) and return an offline Ed25519-signed token.</li>
+      <li><strong>Payment Details:</strong> Billing information (card, email, tax details) is processed solely by our payment provider / merchant of record (Creem.io). Webcamo never sees or stores payment card details.</li>
+    </ul>
+
+    <h2>4. Analytics &amp; Tracking</h2>
+    <p>Neither the desktop app nor the mobile companion apps contain third-party analytics SDKs, ad trackers, or telemetry uploaders.</p>
+
+    <h2>5. Data Deletion &amp; Contact</h2>
+    <p>Deactivating a computer from the desktop app removes your local license token and clears the device slot. To request removal of purchase or license records, contact us using the support link on your receipt or at <a href="https://github.com/mohamedjs/mobile-webcam" target="_blank" rel="noopener noreferrer">github.com/mohamedjs/mobile-webcam</a>.</p>
+  </article>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <p><strong>Webcamo</strong></p>
+  <p class="foot-links">
+    <a href="./terms.html">Terms</a>
+    <a href="./privacy.html">Privacy</a>
+    <a href="./refund.html">Refund Policy (14 days)</a>
+  </p>
+</div></footer>
+</body>
+</html>

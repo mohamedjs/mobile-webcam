@@ -5,15 +5,16 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "server"
+    "server",
+    "license-server"
   ],
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "npm run build -w @mobile-webcam/shared && npm run build -w @mobile-webcam/server",
+    "build": "npm run build -w @mobile-webcam/shared && npm run build -w @mobile-webcam/licensing && npm run build -w @mobile-webcam/server && npm run build -w @mobile-webcam/license-server",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test -w @mobile-webcam/shared && npm run test -w @mobile-webcam/server",
+    "test": "npm run test -w @mobile-webcam/shared && npm run test -w @mobile-webcam/licensing && npm run test -w @mobile-webcam/license-server && npm run test -w @mobile-webcam/server",
     "doctor": "bash scripts/doctor.sh",
     "setup:linux": "bash scripts/setup-linux.sh",
     "setup:mac": "bash scripts/setup-mac.sh"

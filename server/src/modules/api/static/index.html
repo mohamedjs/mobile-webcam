@@ -1324,7 +1324,8 @@
       </div>
 
       <button id="btn-plan" class="plan-btn" title="Webcamo Pro — $30 One-Time">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <span id="plan-dot" class="status-dot warn" style="width:6px;height:6px;display:none"></span>
+        <svg id="plan-star" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
         </svg>
         <span id="plan-label" data-i18n="unlockProShort">Unlock Pro · $30</span>
@@ -1830,71 +1831,104 @@
   </div>
 </div>
 
-<!-- ── Upgrade Sheet Modal ("Unlock Pro Forever — $30 One-Time") ──────── -->
+<!-- ── Upgrade & License Sheet Modal ("Unlock Pro Forever — $30 One-Time") ── -->
 <div id="modal-upgrade" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="upgrade-title">
   <div class="modal-sheet">
     <div class="modal-header">
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-          <span class="pro-badge">LIFETIME LICENSE</span>
-          <span class="mono" style="font-size:11px;color:var(--text-secondary)">Ed25519 Offline Verified</span>
+          <span id="upgrade-badge" class="pro-badge">LIFETIME LICENSE</span>
+          <span id="upgrade-meta" class="mono" style="font-size:11px;color:var(--text-secondary)">Ed25519 Offline Verified</span>
         </div>
         <h2 id="upgrade-title" class="modal-title">Unlock Pro Forever</h2>
-        <p class="modal-sub">One-time $30 payment. No subscription, no account required, works offline on up to 3 computers (Mac, Windows, Linux).</p>
+        <p id="upgrade-sub" class="modal-sub">One-time $30 payment. No subscription, no account required, works offline on up to 3 computers (Mac, Windows, Linux).</p>
       </div>
       <button id="btn-close-upgrade" class="btn-icon" aria-label="Close">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
 
-    <div class="tier-grid">
-      <div class="tier-col">
-        <div class="tier-name"><span>Free</span><span style="font-size:10px;color:var(--text-tertiary)">Current</span></div>
-        <div class="tier-price">$0 <span>forever</span></div>
-        <ul class="tier-list">
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>720p at 30 fps</li>
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Zero watermark ever</li>
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>USB &amp; Wi-Fi streaming</li>
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>10-sec preview of all Pro tools</li>
-        </ul>
+    <!-- Active Pro License Management Panel (shown when Pro license is active) -->
+    <div id="license-active-panel" class="hidden">
+      <div class="settings-group" style="margin-bottom:14px">
+        <div class="settings-group-title">Active Pro License</div>
+        <div class="diag-row">
+          <span>License ID</span>
+          <span id="lic-info-id" class="diag-meta mono">—</span>
+        </div>
+        <div class="diag-row">
+          <span>Plan</span>
+          <span class="diag-meta"><span class="status-dot ok"></span><span>Pro Forever · up to 3 devices</span></span>
+        </div>
+        <div class="diag-row">
+          <span>Verification</span>
+          <span class="diag-meta mono">Ed25519 offline token</span>
+        </div>
+        <div class="diag-row">
+          <span>This computer</span>
+          <span id="lic-info-machine" class="diag-meta mono">—</span>
+        </div>
       </div>
-
-      <div class="tier-col pro-col">
-        <div class="tier-name"><span>Webcamo Pro</span><span class="pro-badge">ONE-TIME</span></div>
-        <div class="tier-price">$30 <span>once · 2–3 devices</span></div>
-        <ul class="tier-list">
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>1080p &amp; 4K up to 60 fps</li>
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>AI Portrait Blur &amp; Cinematic Aperture</li>
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Studio Lighting &amp; Relight</li>
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>.cube LUTs &amp; Color Grading</li>
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Manual ISO, Shutter, Focus, WB &amp; Crop</li>
-          <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Lens Switching &amp; Saved Presets</li>
-        </ul>
+      <div id="deactivate-msg" style="margin-bottom:10px;font-size:11.5px;color:var(--text-secondary)"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <button id="btn-deactivate-device" class="btn btn-glass" style="color:var(--sem-danger);border-color:rgba(255,69,58,0.35)">
+          Manage devices / Deactivate this computer
+        </button>
+        <button id="btn-license-done" class="btn btn-primary">Done</button>
       </div>
     </div>
 
-    <div style="display:flex;flex-direction:column;gap:8px">
-      <button id="btn-buy-pro" class="btn btn-primary" style="height:40px;font-size:13.5px;border-radius:10px">
-        Unlock Pro Forever — $30 One-Time
-      </button>
-      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px">
-        <button id="btn-toggle-key" style="font-size:12px;color:var(--text-secondary);text-decoration:underline;text-underline-offset:3px">
-          Already have an offline license key?
-        </button>
-        <button id="btn-continue-free" style="font-size:12px;color:var(--text-tertiary)">
-          Continue with Free (720p30)
-        </button>
-      </div>
-    </div>
+    <!-- Comparison & Checkout Panel (shown during Trial or Free) -->
+    <div id="license-upgrade-panel">
+      <div class="tier-grid">
+        <div class="tier-col">
+          <div class="tier-name"><span>Free</span><span id="tier-free-tag" style="font-size:10px;color:var(--text-tertiary)">Forever</span></div>
+          <div class="tier-price">$0 <span>forever</span></div>
+          <ul class="tier-list">
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>720p at 30 fps</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Zero watermark ever</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>USB camera streaming</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>10-sec preview of all Pro tools</li>
+          </ul>
+        </div>
 
-    <div id="license-key-drawer" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--glass-stroke)">
-      <div class="control-label" style="margin-bottom:4px">Offline Ed25519 License Key</div>
-      <div class="license-input-row">
-        <input id="input-license-key" class="glass-input" placeholder="WEBCAMO-PRO-XXXX-XXXX-XXXX" />
-        <button id="btn-activate-key" class="btn btn-glass" style="height:34px">Activate</button>
+        <div class="tier-col pro-col">
+          <div class="tier-name"><span>Webcamo Pro</span><span class="pro-badge">ONE-TIME</span></div>
+          <div class="tier-price">$30 <span>once · 3 devices</span></div>
+          <ul class="tier-list">
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>1080p &amp; 4K up to 60 fps</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>AI Portrait Blur &amp; Cinematic Aperture</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Studio Lighting &amp; Relight</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>LUTs &amp; Color Grading</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Manual ISO, Shutter, Focus, WB &amp; Crop</li>
+            <li><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Lens Switching &amp; Saved Presets</li>
+          </ul>
+        </div>
       </div>
-      <div id="license-msg" style="margin-top:6px;font-size:11px;color:var(--text-tertiary)">
-        Verified locally using Ed25519 — no phone-home required after activation.
+
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button id="btn-buy-pro" class="btn btn-primary" style="height:40px;font-size:13.5px;border-radius:10px">
+          Buy Pro — $30 One-Time
+        </button>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px">
+          <button id="btn-toggle-key" style="font-size:12px;color:var(--text-secondary);text-decoration:underline;text-underline-offset:3px">
+            Enter license key
+          </button>
+          <button id="btn-continue-free" style="font-size:12px;color:var(--text-tertiary)">
+            Continue with Free (720p30)
+          </button>
+        </div>
+      </div>
+
+      <div id="license-key-drawer" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--glass-stroke)">
+        <div class="control-label" style="margin-bottom:4px">Enter License Key (from your purchase email)</div>
+        <div class="license-input-row">
+          <input id="input-license-key" class="glass-input" placeholder="Paste license key or offline WEBCAMO1 token" autocomplete="off" spellcheck="false" />
+          <button id="btn-activate-key" class="btn btn-primary" style="height:34px">Activate</button>
+        </div>
+        <div id="license-msg" style="margin-top:6px;font-size:11.5px;color:var(--text-tertiary)">
+          Activates once online to issue an Ed25519 token, then verifies offline forever (up to 3 devices).
+        </div>
       </div>
     </div>
   </div>
@@ -2008,13 +2042,14 @@
 const $ = (id) => document.getElementById(id);
 const j = (r) => r.json();
 
-let caps = null, settings = null, status = null, appConfig = null;
+let caps = null, settings = null, status = null, appConfig = null, licenseState = null;
 let suppress = false;
 let testFeedActive = false;
 let testFeedRaf = null;
 let proUnlocked = false;
 let previewTimer = null;
 let previewSecondsLeft = 0;
+let trialEndedAutoOpened = false;
 
 // Visual look state (desktop preview & Pro UI controls)
 const defaultLook = {
@@ -2176,43 +2211,166 @@ document.querySelectorAll('.sidebar-tabs .seg-btn').forEach((b) => {
 function openModal(id) { $(id).classList.remove('hidden'); }
 function closeModal(id) { $(id).classList.add('hidden'); }
 
-$('btn-plan').onclick = () => openModal('modal-upgrade');
-$('btn-open-upgrade-inline').onclick = () => openModal('modal-upgrade');
-$('btn-close-upgrade').onclick = () => closeModal('modal-upgrade');
-$('btn-continue-free').onclick = () => closeModal('modal-upgrade');
-$('btn-toggle-key').onclick = () => $('license-key-drawer').classList.toggle('hidden');
-$('btn-settings-upgrade').onclick = () => { closeModal('modal-settings'); openModal('modal-upgrade'); };
+function dismissUpgradeModal() {
+  closeModal('modal-upgrade');
+  if (licenseState?.trial?.expired && !licenseState?.license?.active && !licenseState?.trial?.expiryPromptShown) {
+    fetch('/api/license/trial-prompt-dismiss', { method: 'POST' })
+      .then(j).then((s) => applyLicenseState(s)).catch(() => {});
+  }
+}
+
+$('btn-plan').onclick = () => openUpgradeSheet({ openKeyDrawer: false });
+$('btn-open-upgrade-inline').onclick = () => openUpgradeSheet({ openKeyDrawer: false });
+$('btn-close-upgrade').onclick = dismissUpgradeModal;
+$('btn-continue-free').onclick = dismissUpgradeModal;
+$('btn-license-done').onclick = () => closeModal('modal-upgrade');
+$('btn-toggle-key').onclick = () => {
+  $('license-key-drawer').classList.toggle('hidden');
+  if (!$('license-key-drawer').classList.contains('hidden')) {
+    $('input-license-key').focus();
+  }
+};
+$('btn-settings-upgrade').onclick = () => { closeModal('modal-settings'); openUpgradeSheet({ openKeyDrawer: false }); };
 
 $('btn-settings').onclick = () => { loadConfig(); openModal('modal-settings'); };
 $('btn-devices').onclick = () => { loadConfig(); openModal('modal-settings'); };
 $('btn-close-settings').onclick = () => closeModal('modal-settings');
 
 ['modal-upgrade', 'modal-settings'].forEach((id) => {
-  $(id).addEventListener('click', (e) => { if (e.target.id === id) closeModal(id); });
+  $(id).addEventListener('click', (e) => {
+    if (e.target.id === id) {
+      if (id === 'modal-upgrade') dismissUpgradeModal();
+      else closeModal(id);
+    }
+  });
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeModal('modal-upgrade'); closeModal('modal-settings'); }
+  if (e.key === 'Escape') { dismissUpgradeModal(); closeModal('modal-settings'); }
 });
 
-// ── Pro 10-Second Preview & License UI ───────────────────────────────────
+// ── 7-Day Pro Trial, Licensing & 10-Second Preview UI ────────────────────
+function openUpgradeSheet({ openKeyDrawer = false, trialEnded = false } = {}) {
+  const isPro = Boolean(licenseState?.license?.active);
+  const isTrial = Boolean(licenseState?.trial?.active && !isPro);
+  const daysLeft = licenseState?.trial?.daysLeft ?? 0;
+  const deviceLabel = licenseState?.deviceLabel || 'computer';
+
+  $('license-active-panel').classList.toggle('hidden', !isPro);
+  $('license-upgrade-panel').classList.toggle('hidden', isPro);
+
+  if (isPro) {
+    $('upgrade-badge').textContent = 'PRO LICENSED';
+    $('upgrade-meta').textContent = `Active · up to ${licenseState.license.maxDevices ?? 3} devices`;
+    $('upgrade-title').textContent = 'Webcamo Pro is Active';
+    $('upgrade-sub').textContent = 'Your offline Ed25519 license unlocks all Pro optics, 4K60, AI blur, studio lighting, LUTs, and presets.';
+    $('lic-info-id').textContent = licenseState.license.keyMasked || licenseState.license.licenseId;
+    $('lic-info-machine').textContent = `${deviceLabel} (${licenseState.machineHashShort})`;
+    $('btn-deactivate-device').textContent = `Manage devices / Deactivate this ${deviceLabel}`;
+    $('deactivate-msg').textContent = '';
+  } else if (trialEnded || (licenseState?.trial?.expired && !isTrial)) {
+    $('upgrade-badge').textContent = 'TRIAL ENDED';
+    $('upgrade-meta').textContent = '7-day trial finished';
+    $('upgrade-title').textContent = 'Your Pro trial ended';
+    $('upgrade-sub').textContent = 'Unlock Pro Forever — $30 one-time (no subscription, up to 3 devices). Or continue with Free (720p30, zero watermark) forever.';
+    $('btn-buy-pro').textContent = 'Unlock Pro Forever — $30 One-Time';
+    $('btn-continue-free').textContent = 'Continue with Free (720p30)';
+  } else if (isTrial) {
+    $('upgrade-badge').textContent = `PRO TRIAL · ${daysLeft} ${daysLeft === 1 ? 'DAY' : 'DAYS'} LEFT`;
+    $('upgrade-meta').textContent = 'All Pro features unlocked';
+    $('upgrade-title').textContent = 'Unlock Pro Forever';
+    $('upgrade-sub').textContent = `You have ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left in your free Pro trial. Buy once for $30 to keep 4K60, AI Blur, LUTs, and Manual Optics forever.`;
+    $('btn-buy-pro').textContent = 'Buy Pro — $30 One-Time';
+    $('btn-continue-free').textContent = 'Continue Pro Trial';
+  } else {
+    $('upgrade-badge').textContent = 'LIFETIME LICENSE';
+    $('upgrade-meta').textContent = 'Ed25519 Offline Verified';
+    $('upgrade-title').textContent = 'Unlock Pro Forever';
+    $('upgrade-sub').textContent = 'One-time $30 payment. No subscription, no account required, works offline on up to 3 computers (Mac, Windows, Linux).';
+    $('btn-buy-pro').textContent = 'Buy Pro — $30 One-Time';
+    $('btn-continue-free').textContent = 'Continue with Free (720p30)';
+  }
+
+  $('license-key-drawer').classList.toggle('hidden', !openKeyDrawer);
+  openModal('modal-upgrade');
+  if (openKeyDrawer) $('input-license-key').focus();
+}
+
+function applyLicenseState(state) {
+  if (!state) return;
+  licenseState = state;
+  proUnlocked = Boolean(state.tier === 'pro' || state.tier === 'trial');
+  if (state.preview?.active) {
+    previewSecondsLeft = state.preview.secondsLeft;
+    $('countdown-feature').textContent = state.preview.feature || 'Pro Controls';
+    $('pro-countdown-pill').classList.remove('hidden');
+    paintCountdown();
+  } else if (previewSecondsLeft > 0 && !previewTimer) {
+    previewSecondsLeft = 0;
+    $('pro-countdown-pill').classList.add('hidden');
+  }
+  updatePlanUI();
+
+  // One-time "Your Pro trial ended" sheet on expiry
+  if (
+    state.trial?.expired &&
+    !state.license?.active &&
+    !state.trial?.expiryPromptShown &&
+    !trialEndedAutoOpened
+  ) {
+    trialEndedAutoOpened = true;
+    openUpgradeSheet({ trialEnded: true });
+  }
+}
+
 function updatePlanUI() {
   const btn = $('btn-plan');
   const label = $('plan-label');
-  if (proUnlocked) {
+  const dot = $('plan-dot');
+  const star = $('plan-star');
+  const isLicensed = Boolean(licenseState?.license?.active);
+  const isTrial = Boolean(licenseState?.trial?.active && !isLicensed);
+  const daysLeft = licenseState?.trial?.daysLeft ?? 0;
+
+  if (isLicensed) {
     btn.classList.add('is-pro');
-    label.textContent = 'PRO ACTIVE';
+    dot.style.display = 'none';
+    star.style.display = '';
+    label.textContent = 'PRO LICENSED';
     $('pro-preview-cta-card').classList.add('hidden');
-    $('set-license-sub').textContent = 'Webcamo Pro Lifetime · Ed25519 verified';
-    $('btn-settings-upgrade').textContent = 'Manage License';
+    $('set-license-sub').textContent = `Webcamo Pro Lifetime · ${licenseState.license.keyMasked || licenseState.license.licenseId}`;
+    $('btn-settings-upgrade').textContent = 'Manage devices';
+    document.querySelectorAll('.pro-badge').forEach((b) => {
+      if (b.textContent === 'PRO') b.classList.add('unlocked');
+    });
+  } else if (isTrial) {
+    btn.classList.remove('is-pro');
+    dot.style.display = '';
+    dot.className = 'status-dot ok';
+    star.style.display = 'none';
+    label.textContent = `Pro trial · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`;
+    $('pro-preview-cta-card').classList.add('hidden');
+    $('set-license-sub').textContent = `7-day Pro trial active · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} remaining`;
+    $('btn-settings-upgrade').textContent = 'Enter license key';
     document.querySelectorAll('.pro-badge').forEach((b) => {
       if (b.textContent === 'PRO') b.classList.add('unlocked');
     });
   } else if (previewSecondsLeft > 0) {
     btn.classList.remove('is-pro');
+    dot.style.display = 'none';
+    star.style.display = '';
     label.textContent = `Pro Preview · ${previewSecondsLeft}s`;
+    $('pro-preview-cta-card').classList.remove('hidden');
   } else {
     btn.classList.remove('is-pro');
+    dot.style.display = 'none';
+    star.style.display = '';
     label.textContent = I18N[document.documentElement.lang]?.unlockProShort || 'Unlock Pro · $30';
+    $('pro-preview-cta-card').classList.remove('hidden');
+    $('set-license-sub').textContent = 'Free (720p30 · zero watermark ever)';
+    $('btn-settings-upgrade').textContent = 'Unlock Pro · $30';
+    document.querySelectorAll('.pro-badge').forEach((b) => {
+      if (b.textContent === 'PRO') b.classList.remove('unlocked');
+    });
   }
 }
 
@@ -2226,6 +2384,13 @@ function triggerProPreview(featureName) {
   $('pro-countdown-pill').classList.remove('hidden');
   paintCountdown();
   updatePlanUI();
+
+  // Notify server pipeline so 10-second preview is enforced server-side too
+  fetch('/api/license/preview/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feature: featureName || 'Pro Controls' }),
+  }).catch(() => {});
 
   if (previewTimer) clearInterval(previewTimer);
   previewTimer = setInterval(() => {
@@ -2252,17 +2417,17 @@ function endProPreview(showUpgrade) {
   if (previewTimer) { clearInterval(previewTimer); previewTimer = null; }
   previewSecondsLeft = 0;
   $('pro-countdown-pill').classList.add('hidden');
+  fetch('/api/license/preview/end', { method: 'POST' }).catch(() => {});
   if (!proUnlocked) {
     look = { ...savedFreeLook };
     syncLookControls();
     applyVisualFilters();
-    // Revert resolution/fps UI to Free 720p30 when no paid license
     setActiveChip('#res-pills', 'res', '1280x720');
     setActiveChip('#fps-pills', 'fps', '30');
     $('hud-stage-format').textContent = '720p · 30';
   }
   updatePlanUI();
-  if (showUpgrade) openModal('modal-upgrade');
+  if (showUpgrade) openUpgradeSheet({ openKeyDrawer: false });
 }
 
 $('btn-start-10s').onclick = () => {
@@ -2273,27 +2438,85 @@ $('btn-start-10s').onclick = () => {
   applyVisualFilters();
   triggerProPreview('Kodak 2383 · Studio Light · AI Blur');
 };
-$('btn-countdown-unlock').onclick = () => { openModal('modal-upgrade'); };
+$('btn-countdown-unlock').onclick = () => { openUpgradeSheet({ openKeyDrawer: false }); };
 $('btn-countdown-end').onclick = () => { endProPreview(false); };
 
 $('btn-buy-pro').onclick = () => {
+  const url = licenseState?.buyUrl || 'https://mohamedjs.github.io/mobile-webcam/#pricing';
+  window.open(url, '_blank', 'noopener,noreferrer');
   $('license-key-drawer').classList.remove('hidden');
-  $('license-msg').textContent = 'Checkout & Ed25519 key issuance will open in your browser once licensing goes live (see 101-launch-plan.md).';
+  $('license-msg').style.color = 'var(--text-secondary)';
+  $('license-msg').textContent = 'Checkout opened in your browser. Paste the license key from your email above.';
 };
-$('btn-activate-key').onclick = () => {
+
+$('btn-activate-key').onclick = async () => {
   const val = $('input-license-key').value.trim();
+  const msgEl = $('license-msg');
+  const btn = $('btn-activate-key');
   if (!val) {
-    $('license-msg').textContent = 'Enter a WEBCAMO-PRO-... key to verify.';
+    msgEl.style.color = 'var(--sem-warn)';
+    msgEl.textContent = 'Enter your license key from your purchase email.';
     return;
   }
-  if (/^WEBCAMO-PRO-[A-Z0-9-]{8,}$/i.test(val)) {
-    proUnlocked = true;
+  btn.disabled = true;
+  btn.textContent = 'Activating…';
+  msgEl.style.color = 'var(--text-secondary)';
+  msgEl.textContent = 'Verifying license…';
+  try {
+    const res = await fetch('/api/license/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: val }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      msgEl.style.color = 'var(--sem-danger)';
+      msgEl.textContent = data.message || 'Activation failed. Check your key and try again.';
+      return;
+    }
+    applyLicenseState(data);
     endProPreview(false);
-    updatePlanUI();
-    $('license-msg').textContent = 'Preview activation accepted in UI (offline Ed25519 backend verification pending Phase 1).';
+    msgEl.style.color = 'var(--sem-ok)';
+    msgEl.textContent = 'Webcamo Pro activated! Verified offline via Ed25519.';
+    log('Pro license activated');
+    setTimeout(() => openUpgradeSheet({ openKeyDrawer: false }), 650);
+  } catch {
+    msgEl.style.color = 'var(--sem-danger)';
+    msgEl.textContent = 'Could not contact the local Webcamo daemon.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Activate';
+  }
+};
+
+$('btn-deactivate-device').onclick = async () => {
+  const btn = $('btn-deactivate-device');
+  const msgEl = $('deactivate-msg');
+  btn.disabled = true;
+  msgEl.style.color = 'var(--text-secondary)';
+  msgEl.textContent = 'Deactivating this computer…';
+  try {
+    const res = await fetch('/api/license/deactivate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      msgEl.style.color = 'var(--sem-danger)';
+      msgEl.textContent = data.message || 'Deactivation failed.';
+      return;
+    }
+    applyLicenseState(data);
+    msgEl.style.color = 'var(--sem-ok)';
+    msgEl.textContent = 'Device deactivated and slot freed.';
+    log('Pro license deactivated on this device');
     setTimeout(() => closeModal('modal-upgrade'), 700);
-  } else {
-    $('license-msg').textContent = 'Invalid key format. Expected WEBCAMO-PRO-XXXX-XXXX-XXXX.';
+  } catch {
+    msgEl.style.color = 'var(--sem-danger)';
+    msgEl.textContent = 'Could not contact the local Webcamo daemon.';
+  } finally {
+    btn.disabled = false;
   }
 };
 
@@ -3022,6 +3245,7 @@ function autoPreview() {
 async function refresh() {
   try {
     status = await fetch('/api/status').then(j);
+    if (status?.license) applyLicenseState(status.license);
     paintStatus();
     autoPreview();
     if (status.state !== 'NO_DEVICE') {
@@ -3050,6 +3274,7 @@ function connectEvents(delay = 1000) {
       case 'error': log(`error ${e.code}: ${e.message}`); break;
       case 'degraded': log(`degraded: ${e.reason} (${e.action})`); break;
       case 'settings': refresh(); break;
+      case 'license': fetch('/api/license').then(j).then(applyLicenseState).catch(() => {}); break;
     }
   };
   ws.onclose = () => setTimeout(() => connectEvents(Math.min(delay * 2, 15000)), delay);

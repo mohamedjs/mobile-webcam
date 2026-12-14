@@ -5,6 +5,8 @@ _site/
 *.tsbuildinfo
 .env
 .env.local
+*.pem
+*.key
 coverage/
 /android/
 mobile/android/

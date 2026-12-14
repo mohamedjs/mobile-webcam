@@ -6,6 +6,7 @@ import { DiscoveryModule } from './modules/discovery/index.js';
 import { TunnelModule } from './modules/tunnel/index.js';
 import { DeviceControlModule } from './modules/device-control/index.js';
 import { VideoDeviceModule } from './modules/video-device/index.js';
+import { LicensingModule } from './modules/licensing/index.js';
 import { PipelineModule } from './modules/pipeline/index.js';
 import { TelemetryModule } from './modules/telemetry/index.js';
 import { ApiModule } from './modules/api/index.js';
@@ -20,6 +21,7 @@ export interface App {
   tunnel: TunnelModule;
   control: DeviceControlModule;
   video: VideoDeviceModule;
+  licensing: LicensingModule;
   pipeline: PipelineModule;
   telemetry: TelemetryModule;
   api: ApiModule;
@@ -35,9 +37,16 @@ export function buildApp(configModule: ConfigModule, config: AppConfig, log: Log
   const bus = new EventBus(log);
   const shutdown = new ShutdownCoordinator(log);
 
+  const paths = defaultPaths();
   const tunnel = new TunnelModule({ log, bus, config });
   const video = new VideoDeviceModule({ log, bus, config });
-  const window = new WindowModule({ log, dataDir: defaultPaths().dataDir });
+  const licensing = new LicensingModule({
+    log,
+    bus,
+    dataDir: paths.dataDir,
+    configDir: paths.configDir,
+  });
+  const window = new WindowModule({ log, dataDir: paths.dataDir });
 
   const control = new DeviceControlModule({
     log,
@@ -46,19 +55,19 @@ export function buildApp(configModule: ConfigModule, config: AppConfig, log: Log
     token: () => configModule.current.token,
   });
 
-  const pipeline = new PipelineModule({ log, bus, config, tunnel, control, video });
+  const pipeline = new PipelineModule({ log, bus, config, tunnel, control, video, licensing });
   const telemetry = new TelemetryModule({ log, bus, control, pipeline });
   const discovery = new DiscoveryModule({ log, bus, config });
 
   const api = new ApiModule({
     log, bus,
     config: configModule,
-    discovery, tunnel, control, video, pipeline, telemetry,
+    discovery, tunnel, control, video, licensing, pipeline, telemetry,
   });
 
   return {
     log, bus, config: configModule,
-    discovery, tunnel, control, video, pipeline, telemetry, api, window, shutdown,
+    discovery, tunnel, control, video, licensing, pipeline, telemetry, api, window, shutdown,
   };
 }
 
