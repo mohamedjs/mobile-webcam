@@ -57,7 +57,31 @@
       "syncDesktopName": true
     },
     "deb": {
-      "packageName": "webcamo-desktop"
+      "packageName": "webcamo-desktop",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "v4l2loopback-dkms",
+        "v4l2loopback-utils",
+        "ffmpeg",
+        "usbmuxd",
+        "libusbmuxd-tools",
+        "adb"
+      ],
+      "afterInstall": "build/linux/after-install.tpl",
+      "afterRemove": "build/linux/after-remove.tpl",
+      "fpm": [
+        "build/linux/webcamo-v4l2loopback.conf=/etc/modprobe.d/webcamo.conf",
+        "build/linux/webcamo-modules-load.conf=/etc/modules-load.d/webcamo.conf",
+        "build/linux/99-webcamo-v4l2.rules=/etc/udev/rules.d/99-webcamo-v4l2.rules"
+      ]
     },
     "win": {
       "target": [
