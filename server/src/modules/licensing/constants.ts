@@ -20,6 +20,10 @@ export const LICENSE_SERVER_URL =
 export const EMBEDDED_PUBLIC_KEY_PEM = '';
 
 export function resolvePublicKeyPem(): string {
+  // Once a production key is embedded, env overrides are ignored: otherwise anyone could
+  // point the app at their own public key and sign themselves a Pro token.
+  if (EMBEDDED_PUBLIC_KEY_PEM) return EMBEDDED_PUBLIC_KEY_PEM;
+  // Dev/test builds only (no embedded key yet).
   if (process.env.WEBCAMO_LICENSE_PUBLIC_KEY_B64) {
     return Buffer.from(process.env.WEBCAMO_LICENSE_PUBLIC_KEY_B64, 'base64').toString('utf8');
   }

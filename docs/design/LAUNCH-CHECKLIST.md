@@ -20,7 +20,7 @@ Everything buildable and verifiable on Linux is already implemented, tested, and
   openssl pkey -in webcamo-license-private.pem -pubout -out webcamo-license-public.pem
   ```
 - [ ] Keep `webcamo-license-private.pem` strictly in your secret manager / server env (`LICENSE_PRIVATE_KEY_PEM`).
-- [ ] Paste the contents of `webcamo-license-public.pem` into `PROD_PUBLIC_KEY_PEM` in `server/src/modules/licensing/constants.ts`.
+- [ ] Paste the contents of `webcamo-license-public.pem` into `EMBEDDED_PUBLIC_KEY_PEM` in `server/src/modules/licensing/constants.ts`.
 
 ## 3. Deploy `license-server/` + Domain
 - [ ] Provision a host with HTTPS (Fly.io, Railway, Render, or VPS + Caddy/Nginx) using `license-server/Dockerfile`.
