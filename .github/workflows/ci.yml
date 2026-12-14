@@ -31,6 +31,7 @@ jobs:
       - name: Build & test desktop server
         run: |
           npm run build --workspace=@mobile-webcam/licensing
+          npm run build --workspace=@mobile-webcam/license-server
           npm run build --workspace=@mobile-webcam/server
           npm test --workspace=@mobile-webcam/server
 
