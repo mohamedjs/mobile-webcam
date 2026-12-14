@@ -11,6 +11,7 @@ coverage/
 /android/
 mobile/android/
 !mobile/modules/webcam-server/android/
+mobile/modules/webcam-server/android/build/
 .expo/
 
 desktop/release/

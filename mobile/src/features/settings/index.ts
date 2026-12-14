@@ -1,4 +1,5 @@
 export { useSettingsStore } from './store/settingsStore';
+export { usePowerStore } from './store/powerStore';
 export { useSettingsSync } from './hooks/useSettingsSync';
 export { ResolutionPicker } from './components/ResolutionPicker';
 export { FpsPicker } from './components/FpsPicker';

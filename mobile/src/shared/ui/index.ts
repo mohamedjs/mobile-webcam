@@ -6,5 +6,7 @@ export { Pill } from './Pill';
 export { Slider } from './Slider';
 export { Toggle } from './Toggle';
 export { Badge } from './Badge';
+export { ApertureLogo } from './ApertureLogo';
+export { QrCode } from './QrCode';
 export { NeumorphicView } from './NeumorphicView';
 export { SettingsSheet, SheetSection } from './SettingsSheet';
