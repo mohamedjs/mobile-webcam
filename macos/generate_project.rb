@@ -8,9 +8,9 @@ require 'fileutils'
 require 'xcodeproj'
 
 ROOT = File.dirname(File.expand_path(__FILE__))
-TEAM = '575ZJY3Y9A'
-APP_ID = 'com.mobilewebcam.app.mac'
-EXT_ID = 'com.mobilewebcam.app.extension'
+TEAM = ENV.fetch('APPLE_TEAM_ID', '575ZJY3Y9A')
+APP_ID = 'com.webcamo.desktop'
+EXT_ID = 'com.webcamo.desktop.camera-extension'
 
 path = File.join(ROOT, 'Webcamo.xcodeproj')
 FileUtils.rm_rf(path)

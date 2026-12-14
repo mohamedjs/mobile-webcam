@@ -21,6 +21,25 @@ if [ "${1:-}" = "nosign" ]; then
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 fi
 
+if [ "${1:-}" = "extension" ]; then
+  # Builds universal (arm64 + x86_64) WebcamoExtension.systemextension for embedding
+  # inside the Electron desktop/release/mac*/Webcamo.app bundle.
+  SIGN_ARGS=()
+  if [ -n "${APPLE_SIGN_IDENTITY:-}" ]; then
+    SIGN_ARGS+=("CODE_SIGN_STYLE=Manual" "CODE_SIGN_IDENTITY=${APPLE_SIGN_IDENTITY}")
+  else
+    SIGN_ARGS+=("-allowProvisioningUpdates")
+  fi
+  if [ -n "${APPLE_TEAM_ID:-}" ]; then
+    SIGN_ARGS+=("DEVELOPMENT_TEAM=${APPLE_TEAM_ID}")
+  fi
+  xcodebuild -project Webcamo.xcodeproj -target WebcamoExtension -configuration Release \
+    -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+    "${SIGN_ARGS[@]}" build
+  echo "Built extension: $(pwd)/build/Build/Products/Release/WebcamoExtension.systemextension"
+  exit 0
+fi
+
 xcodebuild -project Webcamo.xcodeproj -scheme Webcamo -configuration Release \
   -derivedDataPath build -allowProvisioningUpdates build
 
