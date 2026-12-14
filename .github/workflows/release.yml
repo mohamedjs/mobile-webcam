@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version tag (e.g. 0.1.0)'
+        description: 'Release version tag (e.g. 1.0.0)'
         required: true
         default: '0.1.0'
 
@@ -15,64 +15,69 @@ permissions:
 
 jobs:
   linux:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Build and Package Linux
+      - name: Build server and Electron Linux installers (.deb with v4l2loopback + AppImage)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           npm ci
-          npm run build --workspace=@mobile-webcam/shared
-          npm run build --workspace=@mobile-webcam/server
-          VERSION="${{ github.event.inputs.version || github.event.release.tag_name || '0.1.0' }}"
-          VERSION="${VERSION#v}"
-          bash packaging/linux/build-deb.sh "$VERSION" amd64
+          npm run build
+          cd desktop
+          npm ci
+          npm run dist -- --linux deb AppImage --publish never
 
       - name: Upload Linux Assets
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         with:
-          tag_name: v${{ github.event.inputs.version || '0.1.0' }}
+          tag_name: v${{ github.event.inputs.version || github.event.release.tag_name || '0.1.0' }}
           files: |
-            dist/webcamo_*_amd64.deb
-            dist/webcamo-linux-x86_64-*.tar.gz
+            desktop/release/Webcamo-*.deb
+            desktop/release/Webcamo-*.AppImage
 
   macos:
-    runs-on: macos-14
-    strategy:
-      matrix:
-        arch: [arm64, x86_64]
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Build and Package macOS
+      - name: Build server and Electron macOS DMG (embeds CMIO extension when built)
+        env:
+          CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           npm ci
-          npm run build --workspace=@mobile-webcam/shared
-          npm run build --workspace=@mobile-webcam/server
-          VERSION="${{ github.event.inputs.version || github.event.release.tag_name || '0.1.0' }}"
-          VERSION="${VERSION#v}"
-          bash packaging/macos/build-app.sh "$VERSION" "${{ matrix.arch }}"
-
-      - name: Upload macOS Zip
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
-        with:
-          tag_name: v${{ github.event.inputs.version || '0.1.0' }}
-          files: dist/Webcamo-*-macos-${{ matrix.arch }}.zip
+          npm run build
+          if [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${CSC_LINK:-}" ]; then
+            bash macos/build.sh extension
+            export WEBCAMO_REQUIRE_MAC_EXTENSION=1
+          else
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          cd desktop
+          npm ci
+          npm run dist -- --mac dmg --arm64 --x64 --publish never
 
       - name: Upload macOS DMG
         uses: softprops/action-gh-release@v2
-        if: matrix.arch == 'arm64' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'release' || github.event_name == 'workflow_dispatch')
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         with:
-          tag_name: v${{ github.event.inputs.version || '0.1.0' }}
-          files: dist/webcamo-v*.dmg
+          tag_name: v${{ github.event.inputs.version || github.event.release.tag_name || '0.1.0' }}
+          files: desktop/release/Webcamo-*.dmg
 
   windows:
     runs-on: windows-latest
@@ -82,26 +87,27 @@ jobs:
         with:
           node-version: 22
 
-      - name: Build and Package Windows
-        shell: bash
+      - name: Compile WebcamoVCam.dll (Media Foundation Virtual Camera)
+        shell: pwsh
+        run: |
+          cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -G "Visual Studio 17 2022" -A x64
+          cmake --build windows/WebcamoVCam/build --config Release
+
+      - name: Build server and Electron Windows NSIS installer
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          WEBCAMO_REQUIRE_WIN_VCAM: '1'
         run: |
           npm ci
-          npm run build --workspace=@mobile-webcam/shared
-          npm run build --workspace=@mobile-webcam/server
-          VERSION="${{ github.event.inputs.version || github.event.release.tag_name || '0.1.0' }}"
-          VERSION="${VERSION#v}"
-          bash packaging/windows/build-win.sh "$VERSION"
-          if [ -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
-            "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DAppVersion=${VERSION}" packaging/windows/webcamo.iss
-          elif command -v iscc >/dev/null 2>&1; then
-            iscc "/DAppVersion=${VERSION}" packaging/windows/webcamo.iss
-          fi
+          npm run build
+          cd desktop
+          npm ci
+          npm run dist -- --win nsis --publish never
 
       - name: Upload Windows Assets
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         with:
-          tag_name: v${{ github.event.inputs.version || '0.1.0' }}
-          files: |
-            dist/webcamo-windows-x64-*.zip
-            dist/webcamo-setup-v*.exe
+          tag_name: v${{ github.event.inputs.version || github.event.release.tag_name || '0.1.0' }}
+          files: desktop/release/Webcamo-Setup-*.exe

@@ -17,11 +17,41 @@ const path = require('node:path');
  * - WEBCAMO_REQUIRE_MAC_EXTENSION=1  fail the build if the .systemextension is missing
  */
 module.exports = async function afterPack(context) {
+  const projectRoot = path.resolve(context.packager.projectDir, '..');
+
+  if (context.electronPlatformName === 'win32') {
+    const vcamDir = process.env.WEBCAMO_WIN_VCAM_DIR
+      ? path.resolve(process.env.WEBCAMO_WIN_VCAM_DIR)
+      : path.join(projectRoot, 'windows', 'WebcamoVCam', 'build', 'Release');
+    const dllPath = path.join(vcamDir, 'WebcamoVCam.dll');
+    const ctlPath = path.join(vcamDir, 'webcamo-vcam-ctl.exe');
+
+    if (!fs.existsSync(dllPath)) {
+      const msg =
+        `[after-pack] WebcamoVCam.dll not found at ${dllPath}. ` +
+        'Build windows/WebcamoVCam with CMake + MSVC on Windows before packaging a release.';
+      if (process.env.WEBCAMO_REQUIRE_WIN_VCAM === '1') {
+        throw new Error(msg);
+      }
+      console.warn(`${msg} Continuing without embedded Windows virtual camera DLL.`);
+      return;
+    }
+
+    const destDir = path.join(context.appOutDir, 'resources', 'vcam');
+    fs.mkdirSync(destDir, { recursive: true });
+    fs.copyFileSync(dllPath, path.join(destDir, 'WebcamoVCam.dll'));
+    console.log(`[after-pack] Embedded Windows MF virtual camera DLL -> ${destDir}`);
+    if (fs.existsSync(ctlPath)) {
+      fs.copyFileSync(ctlPath, path.join(destDir, 'webcamo-vcam-ctl.exe'));
+      console.log(`[after-pack] Embedded webcamo-vcam-ctl.exe -> ${destDir}`);
+    }
+    return;
+  }
+
   if (context.electronPlatformName !== 'darwin') {
     return;
   }
 
-  const projectRoot = path.resolve(context.packager.projectDir, '..');
   const appName = `${context.packager.appInfo.productFilename}.app`;
   const appPath = path.join(context.appOutDir, appName);
 
