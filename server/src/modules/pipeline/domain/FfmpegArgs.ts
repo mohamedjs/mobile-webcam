@@ -133,21 +133,23 @@ function lookFilters(look: DesktopLookSettings): string[] {
   const contrast = lut.contrast * (1 + look.contrast / 100);
   const saturation = Math.max(0, lut.saturation * (1 + look.saturation / 100));
   const brightness = look.studioLight ? look.keyLight / 500 : 0;
-  if (Math.abs(contrast - 1) > 0.001 || Math.abs(saturation - 1) > 0.001 || brightness > 0) {
-    filters.push(`eq=contrast=${contrast.toFixed(2)}:saturation=${saturation.toFixed(2)}:brightness=${brightness.toFixed(3)}`);
-  }
+  const warmth = look.lut === 'mono' ? 0 : ((look.wbKelvin - 5200) / 1800) * 0.12;
+  const red = look.lut === 'mono' ? 0 : lut.red + warmth;
+  const blue = look.lut === 'mono' ? 0 : lut.blue - warmth;
 
-  const warmth = ((look.wbKelvin - 5200) / 1800) * 0.12;
-  const red = lut.red + warmth;
-  const blue = lut.blue - warmth;
-  if (look.lut !== 'mono' && (Math.abs(red) > 0.005 || Math.abs(blue) > 0.005)) {
-    // Shift the two colour planes directly. The colorbalance filter did the same
-    // through RGB at 45 ms per 1080p frame, which cut 60 fps to 20; this takes 1.
+  // One table per plane does it all in about 1 ms per 1080p frame. Not `eq`: it
+  // needs a GPL build of ffmpeg, and the one we ship is LGPL. Not colorbalance:
+  // it goes through RGB at 45 ms per frame, which cut 60 fps to 20.
+  const tone = Math.abs(contrast - 1) > 0.001 || brightness > 0;
+  const colour = Math.abs(saturation - 1) > 0.001 || Math.abs(red) > 0.005 || Math.abs(blue) > 0.005;
+  if (tone || colour) {
     const luma = 0.2126 * red + 0.0722 * blue; // BT.709
     const u = Math.round(((blue - luma) / 1.8556) * 224);
     const v = Math.round(((red - luma) / 1.5748) * 224);
-    const shift = (n: number) => `clip(val${n < 0 ? '-' : '+'}${Math.abs(n)}\\,16\\,240)`;
-    filters.push(`lutyuv=u=${shift(u)}:v=${shift(v)}`);
+    const line = (scale: number, offset: number, low: number, high: number) =>
+      `clip(val*${scale.toFixed(3)}${offset < 0 ? '-' : '+'}${Math.abs(offset).toFixed(2)}\\,${low}\\,${high})`;
+    const chroma = (shift: number) => line(saturation, 128 * (1 - saturation) + shift, 16, 240);
+    filters.push(`lutyuv=y=${line(contrast, 127.5 * (1 - contrast) + 255 * brightness, 0, 255)}:u=${chroma(u)}:v=${chroma(v)}`);
   }
   if (look.studioLight && look.vignette > 0) {
     filters.push(`vignette=angle=${(0.2 + (look.vignette / 100) * 0.55).toFixed(2)}`);

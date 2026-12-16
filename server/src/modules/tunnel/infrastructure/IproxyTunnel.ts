@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ManagedProcess } from '../../../kernel/process/ManagedProcess.js';
+import { tool } from '../../../kernel/platform/tools.js';
 import type { Logger } from '../../../kernel/logging/logger.js';
 
 const run = promisify(execFile);
@@ -30,7 +31,7 @@ export class IproxyTunnel {
 
     this.#proc = new ManagedProcess({
       name: 'iproxy',
-      command: 'iproxy',
+      command: tool('iproxy'),
       args: [String(localPort), String(devicePort)],
       log: this.#log,
       healthyAfterMs: 3000,

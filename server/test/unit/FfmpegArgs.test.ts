@@ -35,3 +35,16 @@ for (const profile of ['fmp4', 'mjpeg'] as const) {
     assert.equal(args[at + 1], '1');
   });
 }
+
+// The ffmpeg we ship for Windows and macOS is an LGPL build: filters that need
+// a GPL one would make every stream with a look fail there.
+test('the look uses only filters an LGPL ffmpeg has', () => {
+  const args = buildFfmpegArgs({
+    profile: 'fmp4', baseUrl: 'http://127.0.0.1:1', token: '', settings: DEFAULT_SETTINGS,
+    look: { lut: 'kodak', contrast: 20, saturation: 20, wbKelvin: 6500, studioLight: true, keyLight: 50, vignette: 50, blur: 0 } as never,
+    targets: { videoDevice: '', platform: 'win32', rawOutput: true },
+  });
+  const filters = args[args.indexOf('-vf') + 1]!.split(/(?<!\\),/).map((f) => f.split('=')[0]);
+  assert.deepEqual(filters, ['scale', 'pad', 'lutyuv', 'vignette', 'format']);
+  assert.deepEqual(args.slice(-3), ['-f', 'rawvideo', 'pipe:1']);
+});

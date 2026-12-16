@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ManagedProcess } from '../../../kernel/process/ManagedProcess.js';
+import { tool } from '../../../kernel/platform/tools.js';
 import type { Logger } from '../../../kernel/logging/logger.js';
 import { buildPlaceholderArgs } from '../domain/FfmpegArgs.js';
 
@@ -30,7 +31,7 @@ export class PlaceholderFeed {
     this.#log.info({ device: opts.videoDevice }, 'starting placeholder');
     this.#proc = new ManagedProcess({
       name: 'ffmpeg-placeholder',
-      command: 'ffmpeg',
+      command: tool('ffmpeg'),
       args: buildPlaceholderArgs(opts),
       log: this.#log,
       restart: { maxFailures: 3, windowMs: 30_000 },

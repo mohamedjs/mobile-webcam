@@ -1,4 +1,5 @@
 import { ManagedProcess } from '../../../kernel/process/ManagedProcess.js';
+import { tool } from '../../../kernel/platform/tools.js';
 import type { Logger } from '../../../kernel/logging/logger.js';
 
 export interface FfmpegStats {
@@ -43,7 +44,7 @@ export class FfmpegProcess {
 
     this.#proc = new ManagedProcess({
       name: 'ffmpeg',
-      command: 'ffmpeg',
+      command: tool('ffmpeg'),
       args,
       log: this.#log,
       restart: { maxFailures: 0 },

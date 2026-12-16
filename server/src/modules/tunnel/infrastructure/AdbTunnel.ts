@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { tool } from '../../../kernel/platform/tools.js';
 import type { Logger } from '../../../kernel/logging/logger.js';
 
 const run = promisify(execFile);
@@ -32,7 +33,7 @@ export class AdbTunnel {
       : ['forward', `tcp:${localPort}`, `tcp:${devicePort}`];
 
     try {
-      await run('adb', args, { timeout: 5000 });
+      await run(tool('adb'), args, { timeout: 5000 });
       this.#isOpen = true;
       this.#log.info({ localPort, devicePort, udid }, 'adb forward established');
 
@@ -60,7 +61,7 @@ export class AdbTunnel {
       : ['forward', '--remove', `tcp:${this.#localPort}`];
 
     try {
-      await run('adb', args, { timeout: 3000 });
+      await run(tool('adb'), args, { timeout: 3000 });
       this.#log.info({ localPort: this.#localPort }, 'adb forward removed');
     } catch (err) {
       this.#log.debug({ err }, 'adb forward remove error (may have already closed)');
@@ -69,7 +70,7 @@ export class AdbTunnel {
 
   async #checkHealth(localPort: number): Promise<void> {
     try {
-      const { stdout } = await run('adb', ['forward', '--list'], { timeout: 3000 });
+      const { stdout } = await run(tool('adb'), ['forward', '--list'], { timeout: 3000 });
       if (stdout.includes(`tcp:${localPort}`)) return;
       // adb drops forwards when the adb server restarts or the phone re-enumerates
       // (screen unlock, USB mode change) while discovery still sees the device.
@@ -81,7 +82,7 @@ export class AdbTunnel {
         ? ['-s', this.#udid, 'forward', `tcp:${localPort}`, `tcp:${this.#devicePort}`]
         : ['forward', `tcp:${localPort}`, `tcp:${this.#devicePort}`];
       try {
-        await run('adb', args, { timeout: 5000 });
+        await run(tool('adb'), args, { timeout: 5000 });
         this.#isOpen = true;
         this.#log.info({ localPort }, 'adb forward restored');
       } catch (err) {

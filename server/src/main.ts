@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { tool } from './kernel/platform/tools.js';
 import { promisify } from 'node:util';
 import http from 'node:http';
 import { createLogger } from './kernel/logging/logger.js';
@@ -46,7 +47,7 @@ async function runDoctor(controlPort: number): Promise<void> {
 
   // 1. ffmpeg
   try {
-    await run('ffmpeg', ['-version'], { timeout: 3000 });
+    await run(tool('ffmpeg'), ['-version'], { timeout: 3000 });
     ok('ffmpeg installed');
   } catch {
     bad('ffmpeg not found', 'Install ffmpeg (apt install ffmpeg / brew install ffmpeg / choco install ffmpeg)');
@@ -62,7 +63,7 @@ async function runDoctor(controlPort: number): Promise<void> {
 
   // 3. Android adb
   try {
-    await run('adb', ['version'], { timeout: 3000 });
+    await run(tool('adb'), ['version'], { timeout: 3000 });
     ok('adb installed (Android USB tunnel)');
   } catch {
     info('adb not found (optional if only using iOS: apt install adb / brew install android-platform-tools)');
