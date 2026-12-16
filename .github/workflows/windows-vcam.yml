@@ -96,6 +96,8 @@ jobs:
 
   tools:
     uses: ./.github/workflows/tools.yml
+    with:
+      targets: '["win-x64"]'
 
   installer:
     needs: tools
