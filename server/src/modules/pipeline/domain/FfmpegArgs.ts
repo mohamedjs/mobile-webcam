@@ -19,9 +19,7 @@ export interface FfmpegBuildInput {
   outputSize?: { width: number; height: number };
   /** Flip horizontally here (phones that cannot mirror in hardware). */
   mirror?: boolean;
-  /** Optional FPS ceiling enforced by tier gating (Free caps at 30 fps). */
-  maxFps?: number;
-  /** Optional Pro desktop look filter settings (LUTs, color grading, studio light). */
+  /** Colour and light applied to the output. */
   look?: DesktopLookSettings;
 }
 
@@ -89,32 +87,7 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
     `scale=${out.width}:${out.height}:force_original_aspect_ratio=decrease:flags=fast_bilinear`,
     `pad=${out.width}:${out.height}:(ow-iw)/2:(oh-ih)/2:black`,
   );
-  if (input.maxFps && settings.fps > input.maxFps) {
-    filters.push(`fps=${input.maxFps}`);
-  }
-  if (input.look) {
-    const { contrast, saturation, studioLight, keyLight, vignette, lut, wbKelvin } = input.look;
-    const eqParts: string[] = [];
-    if (contrast !== 0) eqParts.push(`contrast=${(1 + contrast / 100).toFixed(2)}`);
-    if (saturation !== 0) eqParts.push(`saturation=${Math.max(0, 1 + saturation / 100).toFixed(2)}`);
-    if (studioLight && keyLight > 0) eqParts.push(`brightness=${(keyLight / 500).toFixed(3)}`);
-    if (lut === 'mono') eqParts.push('saturation=0');
-    if (eqParts.length > 0) filters.push(`eq=${eqParts.join(':')}`);
-
-    const kelvinShift = (wbKelvin - 5200) / 1800;
-    if (Math.abs(kelvinShift) > 0.08 || (lut !== 'neutral' && lut !== 'mono')) {
-      let rs = kelvinShift * 0.12;
-      let bs = -kelvinShift * 0.12;
-      if (lut === 'kodak') { rs += 0.08; bs -= 0.06; }
-      else if (lut === 'teal') { rs -= 0.06; bs += 0.08; }
-      else if (lut === 'warm') { rs += 0.10; bs -= 0.08; }
-      filters.push(`colorbalance=rs=${rs.toFixed(2)}:bs=${bs.toFixed(2)}`);
-    }
-    if (studioLight && vignette > 0) {
-      const angle = (0.2 + (vignette / 100) * 0.55).toFixed(2);
-      filters.push(`vignette=angle=${angle}`);
-    }
-  }
+  if (input.look) filters.push(...lookFilters(input.look));
   filters.push(`format=${V4L2_PIXEL_FORMAT.ffmpeg}`);
   // The format filter is required: V4L2 consumers reject the encoder's native
   // pixel format, and the failure shows as a black frame rather than an error.
@@ -129,6 +102,41 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   }
 
   return args;
+}
+
+/** Contrast, saturation and colour shift (red, blue) that make up each LUT. */
+const LUT_RECIPES: Record<DesktopLookSettings['lut'], { contrast: number; saturation: number; red: number; blue: number }> = {
+  neutral: { contrast: 1, saturation: 1, red: 0, blue: 0 },
+  kodak: { contrast: 1.1, saturation: 1.12, red: 0.08, blue: -0.06 },
+  teal: { contrast: 1.08, saturation: 0.94, red: -0.06, blue: 0.08 },
+  studio: { contrast: 1.12, saturation: 1.05, red: 0, blue: 0 },
+  mono: { contrast: 1.12, saturation: 0, red: 0, blue: 0 },
+  warm: { contrast: 1.04, saturation: 1.06, red: 0.1, blue: -0.08 },
+};
+
+/** The look as ffmpeg filters; empty when nothing differs from neutral. */
+function lookFilters(look: DesktopLookSettings): string[] {
+  const lut = LUT_RECIPES[look.lut] ?? LUT_RECIPES.neutral;
+  const filters: string[] = [];
+
+  const contrast = lut.contrast * (1 + look.contrast / 100);
+  const saturation = Math.max(0, lut.saturation * (1 + look.saturation / 100));
+  const brightness = look.studioLight ? look.keyLight / 500 : 0;
+  if (Math.abs(contrast - 1) > 0.001 || Math.abs(saturation - 1) > 0.001 || brightness > 0) {
+    filters.push(`eq=contrast=${contrast.toFixed(2)}:saturation=${saturation.toFixed(2)}:brightness=${brightness.toFixed(3)}`);
+  }
+
+  const warmth = ((look.wbKelvin - 5200) / 1800) * 0.12;
+  const red = lut.red + warmth;
+  const blue = lut.blue - warmth;
+  // colorbalance works in RGB and costs a conversion each way, so only when used.
+  if (look.lut !== 'mono' && (Math.abs(red) > 0.005 || Math.abs(blue) > 0.005)) {
+    filters.push(`colorbalance=rm=${red.toFixed(3)}:bm=${blue.toFixed(3)}:rs=${red.toFixed(3)}:bs=${blue.toFixed(3)}`);
+  }
+  if (look.studioLight && look.vignette > 0) {
+    filters.push(`vignette=angle=${(0.2 + (look.vignette / 100) * 0.55).toFixed(2)}`);
+  }
+  return filters;
 }
 
 /** Colour bars + "Reconnecting" while the phone is away, so consumers keep the device open. */

@@ -67,19 +67,41 @@ export const DEFAULT_SETTINGS: Settings = {
   whiteBalance: { mode: 'auto', locked: false },
 };
 
-/** Default bitrate for a resolution, used when the user has not overridden it. */
-export function defaultBitrateFor(width: number, height: number): number {
+/**
+ * Bitrate used while the user has not picked one. Scales with the frame rate
+ * too: 4K60 squeezed into the 1080p30 budget looks worse than 1080p.
+ */
+export function defaultBitrateFor(width: number, height: number, fps = 30): number {
   const pixels = width * height;
-  if (pixels >= 3840 * 2160) return 20_000_000;
-  if (pixels >= 1920 * 1080) return 8_000_000;
-  return 4_000_000;
+  const base = pixels >= 3840 * 2160 ? 20_000_000 : pixels >= 1920 * 1080 ? 8_000_000 : 4_000_000;
+  const factor = fps > 60 ? 2 : fps > 30 ? 1.5 : 1;
+  return Math.min(40_000_000, base * factor);
+}
+
+/** Frame rates the app offers. The phone's own limit per resolution filters them. */
+export const FRAME_RATES = [24, 30, 60, 120] as const;
+
+/** Frame rates this mode can do, or [] when the phone does not have the mode. */
+export function frameRatesFor(caps: Capabilities, resolution: { width: number; height: number }): number[] {
+  const mode = caps.resolutions.find((r) => sameResolution(r, resolution));
+  return mode ? FRAME_RATES.filter((f) => f <= mode.maxFps) : [];
+}
+
+/** What the desktop asked for, and what the phone is really sending. */
+export interface AppliedResult {
+  ok: boolean;
+  requested: { width: number; height: number; fps: number };
+  measured: { width: number; height: number; fps: number } | null;
+  /** Size of the virtual camera, which an open call can hold at its old size. */
+  output: { width: number; height: number } | null;
+  reason?: 'size' | 'fps' | 'no_stream' | 'output_held';
 }
 
 /**
  * Settings whose change requires tearing down and rebuilding AVCaptureSession,
  * which breaks the current fMP4 stream. See docs/01 §5.5.
  */
-const RESTART_KEYS = ['lens', 'resolution', 'fps', 'bitrate'] as const;
+const RESTART_KEYS = ['lens', 'resolution', 'fps', 'bitrate', 'stabilization'] as const;
 
 export function requiresRestart(patch: SettingsPatch): boolean {
   if (patch.cinematic?.enabled !== undefined) return true;

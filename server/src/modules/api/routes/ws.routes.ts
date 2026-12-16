@@ -27,7 +27,9 @@ export async function registerWsRoutes(app: FastifyInstance, deps: ApiDeps): Pro
   deps.bus.on('telemetry.degraded', (e) =>
     broadcast({ type: 'degraded', reason: e.reason, action: e.action }));
   deps.bus.on('license.changed', (e) =>
-    broadcast({ type: 'license', tier: e.tier, proUnlocked: e.proUnlocked, previewSecondsLeft: e.previewSecondsLeft }));
+    broadcast({ type: 'license', tier: e.tier, unlocked: e.unlocked }));
+  deps.bus.on('settings.applied', (e) =>
+    broadcast({ type: 'applied', applied: e.applied }));
 
   app.get('/api/ws', { websocket: true }, (socket) => {
     sockets.add(socket);

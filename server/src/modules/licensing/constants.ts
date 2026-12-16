@@ -17,7 +17,7 @@ export const LICENSE_SERVER_URL =
  * Replace this placeholder with your production public.pem before shipping.
  * Never put a private key in this file or anywhere in the repository.
  */
-export const EMBEDDED_PUBLIC_KEY_PEM = '';
+export const EMBEDDED_PUBLIC_KEY_PEM: string = '';
 
 export function resolvePublicKeyPem(): string {
   // Once a production key is embedded, env overrides are ignored: otherwise anyone could

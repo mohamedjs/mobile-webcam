@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import { SettingsPatchSchema } from '@mobile-webcam/shared';
-import type { DesktopLookSettings } from '@mobile-webcam/licensing';
+import { SettingsPatchSchema, defaultBitrateFor } from '@mobile-webcam/shared';
 import { AppError } from '../../../kernel/errors/AppError.js';
 import type { ApiDeps } from '../index.js';
+
+/** 402 tells the dashboard to show the lock screen; everything else is a bad request. */
+const statusFor = (e: AppError, fallback = 400): number => (e.code === 'license_required' ? 402 : fallback);
 
 export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Promise<void> {
   const { config, control, pipeline, telemetry, discovery, video, licensing, tunnel } = deps;
@@ -42,13 +44,12 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Pr
       });
     }
     try {
-      await pipeline.applySettings(parsed.data);
-      return control.settings;
+      const applied = await pipeline.applySettings(parsed.data);
+      // A bitrate picked by hand stays until "Auto" is chosen again.
+      if (parsed.data.bitrate !== undefined) await config.update({ autoBitrate: false });
+      return { ...control.settings, applied };
     } catch (e) {
-      if (AppError.is(e)) {
-        const status = e.code === 'pro_required' ? 402 : 400;
-        return reply.code(status).send(e.toWire());
-      }
+      if (AppError.is(e)) return reply.code(statusFor(e)).send(e.toWire());
       throw e;
     }
   });
@@ -58,7 +59,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Pr
       await pipeline.start();
       return { state: pipeline.state };
     } catch (e) {
-      if (AppError.is(e)) return reply.code(409).send(e.toWire());
+      if (AppError.is(e)) return reply.code(statusFor(e, 409)).send(e.toWire());
       throw e;
     }
   });
@@ -82,16 +83,29 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Pr
     samples: telemetry.samples,
   }));
 
-  app.patch<{ Body: Record<string, unknown> }>('/api/config', async (req) => {
-    const allowed = ['autoStart', 'forceMjpeg', 'directMode', 'logLevel', 'token'] as const;
+  app.patch<{ Body: Record<string, unknown> }>('/api/config', async (req, reply) => {
+    const allowed = ['autoStart', 'autoBitrate', 'directMode', 'logLevel', 'token'] as const;
     const patch: Record<string, unknown> = {};
     for (const k of allowed) if (k in (req.body ?? {})) patch[k] = req.body[k];
-    return config.update(patch);
+    try {
+      licensing.requireAccess();
+      const directBefore = config.current.directMode;
+      const next = await config.update(patch);
+      const s = control.settings;
+      if (patch.autoBitrate === true && s) {
+        await pipeline.applySettings({ bitrate: defaultBitrateFor(s.resolution.width, s.resolution.height, s.fps) });
+      }
+      if (next.directMode !== directBefore) await pipeline.restartOutput();
+      return next;
+    } catch (e) {
+      if (AppError.is(e)) return reply.code(statusFor(e)).send(e.toWire());
+      throw e;
+    }
   });
 
   app.get('/api/config', async () => config.current);
 
-  // ── Licensing, 7-day Pro Trial, 10s Preview & Presets ──────────────────
+  // ── License, look and presets ───────────────────────────────────────────
 
   app.get('/api/license', async () => licensing.getStatus());
 
@@ -117,28 +131,20 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Pr
     }
   });
 
-  app.post<{ Body: { feature?: string } }>('/api/license/preview/start', async (req) => {
-    return licensing.startPreview(String(req.body?.feature ?? 'Pro Controls'));
-  });
-
-  app.post('/api/license/preview/end', async () => licensing.endPreview());
-
-  app.post('/api/license/trial-prompt-dismiss', async () => licensing.markExpiryPromptShown());
-
   app.get('/api/look', async () => licensing.look);
 
-  app.patch<{ Body: Partial<DesktopLookSettings> }>('/api/look', async (req, reply) => {
+  app.patch<{ Body: unknown }>('/api/look', async (req, reply) => {
     try {
-      return licensing.updateLook(req.body ?? {});
+      return licensing.updateLook(req.body);
     } catch (e) {
-      if (AppError.is(e)) return reply.code(e.code === 'pro_required' ? 402 : 400).send(e.toWire());
+      if (AppError.is(e)) return reply.code(statusFor(e)).send(e.toWire());
       throw e;
     }
   });
 
   app.get('/api/presets', async () => licensing.listPresets());
 
-  app.post<{ Body: { name?: string; look?: DesktopLookSettings; resolution?: string; fps?: number } }>(
+  app.post<{ Body: { name?: string; look?: unknown; resolution?: string; fps?: number } }>(
     '/api/presets',
     async (req, reply) => {
       try {
@@ -150,7 +156,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Pr
           fps: Number(body.fps ?? 30),
         });
       } catch (e) {
-        if (AppError.is(e)) return reply.code(e.code === 'pro_required' ? 402 : 400).send(e.toWire());
+        if (AppError.is(e)) return reply.code(statusFor(e)).send(e.toWire());
         throw e;
       }
     },

@@ -1,18 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_SETTINGS } from '@mobile-webcam/shared';
 import {
   DAY_MS,
   DEFAULT_LOOK_SETTINGS,
   TRIAL_DURATION_MS,
   advanceTrialRecord,
-  checkPatchEntitlement,
-  clampLookForTier,
-  clampSettingsForTier,
   createTrialRecord,
   evaluateTrial,
   generateEd25519KeyPair,
+  hasAccess,
   hashMachineId,
+  mergeLook,
   signLicenseToken,
   verifyLicenseToken,
   type LicensePayload,
@@ -192,87 +190,20 @@ test('trial detects clock rollback and prevents extending trial by rewinding clo
   assert.equal(severe.daysLeft, 0);
 });
 
-// ── Gating Caps Tests ────────────────────────────────────────────────────────
+// ── Access and look ──────────────────────────────────────────────────────────
 
-test('gating clamps Free tier to 720p30 and disables Pro features', () => {
-  const proSettings = {
-    ...DEFAULT_SETTINGS,
-    resolution: { width: 3840, height: 2160 },
-    fps: 60,
-    blurFallback: { enabled: true, intensity: 0.8 },
-    cinematic: { enabled: true, aperture: 2.0 },
-    zoom: 2.5,
-    exposure: { mode: 'manual' as const, bias: 1.0, locked: true },
-    focus: { mode: 'manual' as const, locked: true },
-    whiteBalance: { mode: 'manual' as const, locked: true },
-  };
-
-  const freeResult = clampSettingsForTier(proSettings, 'free');
-  assert.deepEqual(freeResult.settings.resolution, { width: 1280, height: 720 });
-  assert.equal(freeResult.settings.fps, 30);
-  assert.equal(freeResult.settings.blurFallback.enabled, false);
-  assert.equal(freeResult.settings.cinematic.enabled, false);
-  assert.equal(freeResult.settings.zoom, 1.0);
-  assert.equal(freeResult.settings.exposure.mode, 'auto');
-  assert.equal(freeResult.settings.focus.locked, false);
-  assert.ok(freeResult.clampedFields.includes('resolution'));
-  assert.ok(freeResult.clampedFields.includes('fps'));
-  assert.ok(freeResult.clampedFields.includes('blurFallback'));
-
-  // Trial, Preview, and Pro unlock everything
-  for (const state of ['trial', 'preview', 'pro'] as const) {
-    const unlocked = clampSettingsForTier(proSettings, state);
-    assert.deepEqual(unlocked.settings.resolution, { width: 3840, height: 2160 });
-    assert.equal(unlocked.settings.fps, 60);
-    assert.equal(unlocked.settings.blurFallback.enabled, true);
-    assert.deepEqual(unlocked.clampedFields, []);
-  }
+test('the whole app is open during the trial and with a license, and locked after', () => {
+  assert.equal(hasAccess('trial'), true);
+  assert.equal(hasAccess('licensed'), true);
+  assert.equal(hasAccess('expired'), false);
 });
 
-test('checkPatchEntitlement blocks Pro patches on Free and allows them on Trial/Preview/Pro', () => {
-  const baseFree = {
-    ...DEFAULT_SETTINGS,
-    resolution: { width: 1280, height: 720 },
-    fps: 30,
-  };
-
-  // Free allows 720p30, mirror, rotation, torch
-  assert.equal(checkPatchEntitlement({ mirror: true, rotation: 90, torch: true }, baseFree, 'free').allowed, true);
-  assert.equal(checkPatchEntitlement({ resolution: { width: 1280, height: 720 }, fps: 30 }, baseFree, 'free').allowed, true);
-
-  // Free blocks 1080p, 60fps, AI blur, zoom, lens switch, manual locks
-  assert.equal(checkPatchEntitlement({ resolution: { width: 1920, height: 1080 } }, baseFree, 'free').allowed, false);
-  assert.equal(checkPatchEntitlement({ fps: 60 }, baseFree, 'free').allowed, false);
-  assert.equal(checkPatchEntitlement({ blurFallback: { enabled: true } }, baseFree, 'free').allowed, false);
-  assert.equal(checkPatchEntitlement({ zoom: 2.0 }, baseFree, 'free').allowed, false);
-  assert.equal(checkPatchEntitlement({ lens: 'front' }, baseFree, 'free').allowed, false);
-  assert.equal(checkPatchEntitlement({ focus: { locked: true } }, baseFree, 'free').allowed, false);
-
-  // Trial, Preview, Pro allow all of those
-  for (const state of ['trial', 'preview', 'pro'] as const) {
-    assert.equal(
-      checkPatchEntitlement(
-        { resolution: { width: 3840, height: 2160 }, fps: 60, blurFallback: { enabled: true }, lens: 'front' },
-        baseFree,
-        state,
-      ).allowed,
-      true,
-    );
-  }
-});
-
-test('clampLookForTier resets LUTs, studio light, and grading on Free', () => {
-  const styled = {
-    ...DEFAULT_LOOK_SETTINGS,
-    blur: true,
-    studioLight: true,
-    lut: 'kodak',
-    contrast: 18,
-    saturation: 15,
-    wbKelvin: 6200,
-    iso: 800,
-  };
-  assert.deepEqual(clampLookForTier(styled, 'free'), DEFAULT_LOOK_SETTINGS);
-  assert.deepEqual(clampLookForTier(styled, 'trial'), styled);
-  assert.deepEqual(clampLookForTier(styled, 'pro'), styled);
+test('mergeLook clamps numbers and ignores anything it does not know', () => {
+  const look = mergeLook(DEFAULT_LOOK_SETTINGS, {
+    contrast: 999, saturation: -999, wbKelvin: 'x', keyLight: Number.NaN, lut: 'kodak', studioLight: true, iso: 800,
+  });
+  assert.deepEqual(look, { ...DEFAULT_LOOK_SETTINGS, contrast: 40, saturation: -100, lut: 'kodak', studioLight: true });
+  // Ends up in an ffmpeg filter string: never let free text through.
+  assert.equal(mergeLook(look, { lut: 'neutral,movie=/etc/passwd' }).lut, 'kodak');
+  assert.deepEqual(mergeLook(look, null), look);
 });

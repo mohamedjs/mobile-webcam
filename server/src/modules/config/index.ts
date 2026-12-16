@@ -33,8 +33,10 @@ export class ConfigModule {
   async update(patch: Partial<AppConfig>): Promise<AppConfig> {
     const next = AppConfigSchema.parse({ ...this.current, ...patch });
     await this.#store.save(next);
-    this.#config = next;
+    // Same object on purpose: other modules keep a reference, and replacing it
+    // left every toggle without effect until the app was restarted.
+    Object.assign(this.current, next);
     this.#log.info({ keys: Object.keys(patch) }, 'config updated');
-    return next;
+    return this.current;
   }
 }

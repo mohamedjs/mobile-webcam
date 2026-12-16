@@ -48,6 +48,8 @@ class FakePhone {
   /** Reply to PATCH before the camera is back, like the old phone apps did. */
   answerBeforeRestart = true;
   streamRequests: string[] = [];
+  /** Accept changes but keep sending the old picture. */
+  ignoreChanges = false;
   #streams = new Set<{ res: http.ServerResponse; ff: ChildProcess }>();
   #server = http.createServer((req, res) => void this.#handle(req, res));
   port = 0;
@@ -118,7 +120,8 @@ class FakePhone {
       return json(200, this.settings);
     }
     if (req.method === 'GET' && url === '/stream.mp4') {
-      const { width, height } = this.settings.resolution;
+      const sending = this.ignoreChanges ? { resolution: { width: 320, height: 240 }, fps: 15 } : this.settings;
+      const { width, height } = sending.resolution;
       this.streamRequests.push(`${width}x${height}`);
       if (!this.streaming) return json(409, { error: 'capture_failed', message: 'Camera is not running' });
       // Like the phone apps: a raw header, then the body until the socket
@@ -127,8 +130,8 @@ class FakePhone {
       sock.write('HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nConnection: close\r\n\r\n');
       const ff = spawn('ffmpeg', [
         '-hide_banner', '-loglevel', 'error', '-re',
-        '-f', 'lavfi', '-i', `testsrc=size=${width}x${height}:rate=${this.settings.fps}`,
-        '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-g', '15',
+        '-f', 'lavfi', '-i', `testsrc=size=${width}x${height}:rate=${sending.fps}`,
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-g', String(Math.max(1, Math.round(sending.fps / 5))),
         '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-',
       ]);
       const entry = { res, ff };
@@ -171,7 +174,7 @@ const video = {
   async ensure() {},
   async forceFormat(width: number, height: number) { return { width, height }; },
   async actualFormat() { return null; },
-  async pinCaps() {},
+  async release() {},
 };
 const pipeline = new PipelineModule({
   log, bus, config: config as never, tunnel: tunnel as never, control,
@@ -200,8 +203,11 @@ test('connects and streams', async () => {
 
 test('resolution change from the dashboard survives a slow camera restart', async () => {
   const before = phone.streamRequests.length;
-  await pipeline.applySettings({ resolution: { width: 640, height: 480 } });
+  const applied = await pipeline.applySettings({ resolution: { width: 640, height: 480 } });
   assert.equal(pipeline.state, 'STREAMING');
+  // Confirmed against the stream itself, not against the phone's answer.
+  assert.equal(applied?.ok, true, JSON.stringify(applied));
+  assert.equal(applied?.measured?.width, 640);
   await framesFlowing();
   assert.equal(control.settings?.resolution.width, 640);
   // No 409 storm: the desktop waited for the camera instead of guessing.
@@ -231,6 +237,30 @@ test('a frozen stream is dropped and reconnected', async () => {
   phone.frozen = true;
   await waitFor('reconnect after stall', () => phone.streamRequests.length > before, 15_000);
   phone.frozen = false;
+  await framesFlowing();
+});
+
+test('frame rate changes are measured', async () => {
+  const applied = await pipeline.applySettings({ fps: 30 });
+  assert.equal(applied?.ok, true, JSON.stringify(applied));
+  assert.ok(Math.abs((applied?.measured?.fps ?? 0) - 30) < 4.5, JSON.stringify(applied));
+});
+
+test('a phone that accepts a change and ignores it is reported', async () => {
+  phone.ignoreChanges = true;
+  const applied = await pipeline.applySettings({ resolution: { width: 640, height: 480 }, fps: 24 });
+  assert.equal(applied?.ok, false);
+  assert.equal(applied?.reason, 'size');
+  phone.ignoreChanges = false;
+});
+
+test('a look change restarts only the desktop side', async () => {
+  const before = phone.streaming;
+  const states: string[] = [];
+  bus.on('pipeline.state.changed', (e) => states.push(e.to));
+  await pipeline.restartOutput();
+  assert.deepEqual(states, ['RECONFIGURING', 'READY', 'STREAMING']);
+  assert.equal(phone.streaming && before, true);
   await framesFlowing();
 });
 

@@ -12,7 +12,7 @@ export const ERROR_CODES = [
   'server_bind_failed',
   'video_device_unavailable',
   'ffmpeg_failed',
-  'pro_required',
+  'license_required',
   'internal',
 ] as const;
 

@@ -1,19 +1,17 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { hostname, platform } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   DAY_MS,
   DEFAULT_LOOK_SETTINGS,
-  PRO_PREVIEW_SECONDS,
   TRIAL_DURATION_MS,
   advanceTrialRecord,
-  clampLookForTier,
   computeMachineFingerprint,
   createTrialRecord,
   evaluateTrial,
-  hasProAccess,
-  isNonDefaultLook,
+  hasAccess,
   looksLikeSignedToken,
+  mergeLook,
   verifyLicenseToken,
   type DesktopLookSettings,
   type EntitlementState,
@@ -24,7 +22,7 @@ import {
 import { AppError } from '../../kernel/errors/AppError.js';
 import type { EventBus } from '../../kernel/events/EventBus.js';
 import type { Logger } from '../../kernel/logging/logger.js';
-import { BUY_PRO_URL, LICENSE_SERVER_URL, resolvePublicKeyPem } from './constants.js';
+import { BUY_PRO_URL, EMBEDDED_PUBLIC_KEY_PEM, LICENSE_SERVER_URL, resolvePublicKeyPem } from './constants.js';
 
 interface StoredLicense {
   key?: string;
@@ -45,7 +43,8 @@ export interface SavedPreset {
 
 export interface LicenseStatus {
   tier: EntitlementState;
-  proUnlocked: boolean;
+  /** False once the trial is over and no license is active: the app is locked. */
+  unlocked: boolean;
   buyUrl: string;
   deviceLabel: string;
   machineHashShort: string;
@@ -58,11 +57,6 @@ export interface LicenseStatus {
     keyMasked?: string;
   } | null;
   trial: TrialEvaluation;
-  preview: {
-    active: boolean;
-    secondsLeft: number;
-    feature: string | null;
-  };
 }
 
 function deviceLabelForPlatform(): string {
@@ -79,8 +73,7 @@ function maskKey(key?: string): string | undefined {
 }
 
 function atomicWriteJson(filePath: string, data: unknown): void {
-  const dir = filePath.slice(0, filePath.lastIndexOf('/'));
-  if (dir) mkdirSync(dir, { recursive: true });
+  mkdirSync(dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp`;
   writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
   renameSync(tmp, filePath);
@@ -118,10 +111,9 @@ export class LicensingModule {
   #storedLicense: StoredLicense | null = null;
   #verifiedLicense: LicensePayload | null = null;
 
-  #previewSecondsLeft = 0;
-  #previewFeature: string | null = null;
-  #previewTimer: NodeJS.Timeout | null = null;
   #trialTickTimer: NodeJS.Timeout | null = null;
+  #accessTimer: NodeJS.Timeout | null = null;
+  #lastState: EntitlementState | null = null;
 
   #look: DesktopLookSettings = { ...DEFAULT_LOOK_SETTINGS };
   #presets: SavedPreset[] = [];
@@ -147,19 +139,25 @@ export class LicensingModule {
   }
 
   get look(): DesktopLookSettings {
-    return clampLookForTier(this.#look, this.entitlementState);
+    return { ...this.#look };
   }
 
   get entitlementState(): EntitlementState {
-    if (this.#verifiedLicense) return 'pro';
-    const trial = this.#evaluateCurrentTrial();
-    if (trial.active) return 'trial';
-    if (this.#previewSecondsLeft > 0) return 'preview';
-    return 'free';
+    if (this.#verifiedLicense) return 'licensed';
+    return this.#evaluateCurrentTrial().active ? 'trial' : 'expired';
   }
 
-  get hasProAccess(): boolean {
-    return hasProAccess(this.entitlementState);
+  get unlocked(): boolean {
+    return hasAccess(this.entitlementState);
+  }
+
+  /** Throws when the trial is over and there is no license. */
+  requireAccess(): void {
+    if (this.unlocked) return;
+    throw new AppError({
+      code: 'license_required',
+      message: 'Your 7-day trial has ended. Enter a license key to keep using Webcamo.',
+    });
   }
 
   async start(): Promise<void> {
@@ -174,15 +172,22 @@ export class LicensingModule {
     this.#trialTickTimer = setInterval(() => this.#touchTrial(), 15 * 60 * 1000);
     this.#trialTickTimer.unref();
 
+    // Nothing else notices the moment the trial runs out while the app is open.
+    this.#lastState = this.entitlementState;
+    this.#accessTimer = setInterval(() => {
+      if (this.entitlementState !== this.#lastState) this.#emitChanged();
+    }, 60_000);
+    this.#accessTimer.unref();
+
     // Best-effort online tasks (never block offline startup).
     void this.#syncTrialWithServer();
     void this.#revalidateOnlineOpportunistically();
   }
 
   stop(): void {
-    if (this.#previewTimer) {
-      clearInterval(this.#previewTimer);
-      this.#previewTimer = null;
+    if (this.#accessTimer) {
+      clearInterval(this.#accessTimer);
+      this.#accessTimer = null;
     }
     if (this.#trialTickTimer) {
       clearInterval(this.#trialTickTimer);
@@ -195,7 +200,7 @@ export class LicensingModule {
     const tier = this.entitlementState;
     return {
       tier,
-      proUnlocked: hasProAccess(tier),
+      unlocked: hasAccess(tier),
       buyUrl: this.#buyUrl,
       deviceLabel: deviceLabelForPlatform(),
       machineHashShort: this.#machineHash.slice(0, 12),
@@ -210,11 +215,6 @@ export class LicensingModule {
           }
         : null,
       trial,
-      preview: {
-        active: this.#previewSecondsLeft > 0,
-        secondsLeft: this.#previewSecondsLeft,
-        feature: this.#previewFeature,
-      },
     };
   }
 
@@ -290,9 +290,8 @@ export class LicensingModule {
     this.#storedLicense = stored;
     this.#verifiedLicense = verified.payload;
 
-    this.endPreview();
     this.#emitChanged();
-    this.#log.info({ licenseId: verified.payload.licenseId }, 'Pro license activated');
+    this.#log.info({ licenseId: verified.payload.licenseId }, 'license activated');
     return this.getStatus();
   }
 
@@ -337,68 +336,16 @@ export class LicensingModule {
     }
 
     this.#removeLocalLicense();
-    if (!this.hasProAccess) {
-      this.#look = { ...DEFAULT_LOOK_SETTINGS };
-    }
     this.#emitChanged();
-    this.#log.info('Pro license deactivated on this device');
+    this.#log.info('license deactivated on this device');
     return this.getStatus();
   }
 
-  /** Starts a server-backed 10-second Pro preview for Free users after trial expiry. */
-  startPreview(feature = 'Pro Controls'): LicenseStatus {
-    if (this.#verifiedLicense || this.#evaluateCurrentTrial().active) {
-      return this.getStatus();
-    }
-    this.#previewSecondsLeft = PRO_PREVIEW_SECONDS;
-    this.#previewFeature = feature;
-    if (this.#previewTimer) clearInterval(this.#previewTimer);
-    this.#previewTimer = setInterval(() => {
-      this.#previewSecondsLeft -= 1;
-      if (this.#previewSecondsLeft <= 0) {
-        this.endPreview();
-      } else {
-        this.#emitChanged();
-      }
-    }, 1000);
-    this.#previewTimer.unref();
-    this.#emitChanged();
-    return this.getStatus();
-  }
-
-  endPreview(): LicenseStatus {
-    if (this.#previewTimer) {
-      clearInterval(this.#previewTimer);
-      this.#previewTimer = null;
-    }
-    const wasActive = this.#previewSecondsLeft > 0;
-    this.#previewSecondsLeft = 0;
-    this.#previewFeature = null;
-    if (!this.hasProAccess) {
-      this.#look = { ...DEFAULT_LOOK_SETTINGS };
-    }
-    if (wasActive) this.#emitChanged();
-    return this.getStatus();
-  }
-
-  markExpiryPromptShown(): LicenseStatus {
-    if (this.#trialRecord && !this.#trialRecord.expiryPromptShown) {
-      this.#trialRecord = advanceTrialRecord(this.#trialRecord, this.#machineHash, this.#now(), {
-        expiryPromptShown: true,
-      });
-      atomicWriteJson(this.#trialFile, this.#trialRecord);
-    }
-    return this.getStatus();
-  }
-
-  updateLook(patch: Partial<DesktopLookSettings>): DesktopLookSettings {
-    if (!this.hasProAccess && isNonDefaultLook(patch)) {
-      throw new AppError({
-        code: 'pro_required',
-        message: 'Webcamo Pro is required for LUTs, studio lighting, blur, and color grading.',
-      });
-    }
-    this.#look = clampLookForTier({ ...this.#look, ...patch }, this.entitlementState);
+  updateLook(patch: unknown): DesktopLookSettings {
+    this.requireAccess();
+    this.#look = mergeLook(this.#look, patch);
+    this.#savePresetsFile();
+    this.#bus.emit({ type: 'look.changed' });
     return this.look;
   }
 
@@ -406,20 +353,18 @@ export class LicensingModule {
     return [...this.#presets];
   }
 
-  savePreset(input: { name: string; look: DesktopLookSettings; resolution: string; fps: number }): SavedPreset {
-    if (!this.hasProAccess) {
-      throw new AppError({ code: 'pro_required', message: 'Webcamo Pro is required to save presets.' });
-    }
+  savePreset(input: { name: string; look: unknown; resolution: string; fps: number }): SavedPreset {
+    this.requireAccess();
     const preset: SavedPreset = {
       id: `preset_${Date.now().toString(36)}`,
       name: input.name.trim().slice(0, 40) || 'Custom Preset',
-      look: { ...input.look },
+      look: mergeLook(DEFAULT_LOOK_SETTINGS, input.look),
       resolution: input.resolution,
       fps: input.fps,
       createdAt: new Date(this.#now()).toISOString(),
     };
     this.#presets.push(preset);
-    atomicWriteJson(this.#presetsFile, this.#presets);
+    this.#savePresetsFile();
     return preset;
   }
 
@@ -427,7 +372,7 @@ export class LicensingModule {
     const before = this.#presets.length;
     this.#presets = this.#presets.filter((p) => p.id !== id);
     if (this.#presets.length !== before) {
-      atomicWriteJson(this.#presetsFile, this.#presets);
+      this.#savePresetsFile();
       return true;
     }
     return false;
@@ -436,17 +381,15 @@ export class LicensingModule {
   // ------------------------------------------------------------------ internals
 
   #emitChanged(): void {
-    this.#bus.emit({
-      type: 'license.changed',
-      tier: this.entitlementState,
-      proUnlocked: this.hasProAccess,
-      previewSecondsLeft: this.#previewSecondsLeft,
-    });
+    const tier = this.entitlementState;
+    this.#lastState = tier;
+    this.#bus.emit({ type: 'license.changed', tier, unlocked: hasAccess(tier) });
   }
 
   #evaluateCurrentTrial(): TrialEvaluation {
-    // Deterministic state override for screenshot/QA runs only.
-    const override = process.env.WEBCAMO_TRIAL_OVERRIDE;
+    // Deterministic state override for screenshot/QA runs only. A shipped build
+    // (one with an embedded key) ignores it, or it would be a free license.
+    const override = EMBEDDED_PUBLIC_KEY_PEM ? undefined : process.env.WEBCAMO_TRIAL_OVERRIDE;
     const now = this.#now();
     if (override === 'trial-5d') {
       const startedAt = now - 2 * DAY_MS - 60_000;
@@ -514,10 +457,10 @@ export class LicensingModule {
       }
     }
 
-    // First launch: start a fresh 7-day full Pro trial.
+    // First launch: start a fresh 7-day trial.
     this.#trialRecord = createTrialRecord(this.#machineHash, now);
     atomicWriteJson(this.#trialFile, this.#trialRecord);
-    this.#log.info('started 7-day full Pro trial');
+    this.#log.info('started 7-day trial');
   }
 
   #touchTrial(): void {
@@ -567,7 +510,7 @@ export class LicensingModule {
       if (res.ok) {
         this.#storedLicense = stored;
         this.#verifiedLicense = res.payload;
-        this.#log.info({ licenseId: res.payload.licenseId }, 'loaded verified offline Pro license');
+        this.#log.info({ licenseId: res.payload.licenseId }, 'loaded verified offline license');
       } else {
         this.#log.warn({ reason: res.reason }, 'stored license token failed offline verification');
       }
@@ -622,11 +565,24 @@ export class LicensingModule {
     }
   }
 
+  /** Presets and the current look share one file, so the look survives a restart. */
+  #savePresetsFile(): void {
+    atomicWriteJson(this.#presetsFile, { look: this.#look, presets: this.#presets });
+  }
+
   #loadPresets(): void {
     if (!existsSync(this.#presetsFile)) return;
     try {
-      const parsed = JSON.parse(readFileSync(this.#presetsFile, 'utf8'));
-      if (Array.isArray(parsed)) this.#presets = parsed;
+      const parsed = JSON.parse(readFileSync(this.#presetsFile, 'utf8')) as unknown;
+      // 0.3.0 and older stored a bare array of presets.
+      const file = (Array.isArray(parsed) ? { presets: parsed } : parsed) as {
+        look?: unknown;
+        presets?: SavedPreset[];
+      };
+      this.#look = mergeLook(DEFAULT_LOOK_SETTINGS, file?.look);
+      this.#presets = Array.isArray(file?.presets)
+        ? file.presets.map((p) => ({ ...p, look: mergeLook(DEFAULT_LOOK_SETTINGS, p.look) }))
+        : [];
     } catch {
       this.#presets = [];
     }

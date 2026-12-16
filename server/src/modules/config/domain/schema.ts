@@ -18,6 +18,8 @@ export const AppConfigSchema = z.object({
   token: z.string().default(''),
   /** Begin streaming as soon as the phone reports ready. */
   autoStart: z.boolean().default(true),
+  /** Pick the bitrate from the resolution and frame rate until the user sets one. */
+  autoBitrate: z.boolean().default(true),
   /** Force the MJPEG diagnostic profile instead of fMP4. */
   forceMjpeg: z.boolean().default(false),
   /** Skip virtual camera output; OBS reads the phone directly. docs/05 §F9. */

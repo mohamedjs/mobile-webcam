@@ -1,4 +1,5 @@
 import type {
+  AppliedResult,
   Capabilities,
   MetricsSample,
   PipelineState,
@@ -26,7 +27,9 @@ export type AppEvent =
   | { type: 'pipeline.error'; code: string; message: string; fatal: boolean }
   | { type: 'telemetry.sample'; sample: MetricsSample }
   | { type: 'telemetry.degraded'; reason: 'thermal' | 'drops'; action: string }
-  | { type: 'license.changed'; tier: EntitlementState; proUnlocked: boolean; previewSecondsLeft: number };
+  | { type: 'license.changed'; tier: EntitlementState; unlocked: boolean }
+  | { type: 'look.changed' }
+  | { type: 'settings.applied'; applied: AppliedResult };
 
 export type AppEventType = AppEvent['type'];
 

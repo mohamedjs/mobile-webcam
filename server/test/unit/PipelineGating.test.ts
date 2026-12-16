@@ -92,153 +92,120 @@ function makeFakeControl(log: ReturnType<typeof createLogger>, bus: EventBus) {
   return control;
 }
 
-test('pipeline enforces Free 720p30 cap after 7-day trial expires and unlocks during 10s preview & Pro', async () => {
+/** A pipeline whose ffmpeg is never reached: these tests are about access only. */
+async function setup(name: string) {
   const log = createLogger({ level: 'silent', pretty: false });
   const bus = new EventBus(log);
   const { publicKeyPem, privateKeyPem } = generateEd25519KeyPair();
-  const machineHash = hashMachineId('pipeline-gate-machine');
-  const dir = join(tmpBase, 'gate-1');
-
-  let clock = Date.UTC(2026, 11, 1, 10, 0, 0);
+  const machineHash = hashMachineId(name);
+  const clock = { now: Date.UTC(2026, 11, 1, 10, 0, 0) };
   const licensing = new LicensingModule({
-    log,
-    bus,
-    dataDir: join(dir, 'data'),
-    configDir: join(dir, 'config'),
-    publicKeyPem,
-    machineHash,
+    log, bus, publicKeyPem, machineHash,
+    dataDir: join(tmpBase, name, 'data'),
+    configDir: join(tmpBase, name, 'config'),
     licenseServerUrl: 'http://127.0.0.1:1', // offline
-    now: () => clock,
+    now: () => clock.now,
   });
   await licensing.start();
-
   const control = makeFakeControl(log, bus);
   await control.waitForReady({ attempts: 1, delayMs: 1 });
-
-  const tunnel = { baseUrl: 'http://127.0.0.1:1', isOpen: true, async open() {}, async close() {} };
   const video = {
     path: '/dev/null',
     async exists() { return true; },
     async ensure() {},
+    async release() {},
     async forceFormat(w: number, h: number) { return { width: w, height: h }; },
     async actualFormat() { return null; },
-    async pinCaps() {},
   };
-
   const pipeline = new PipelineModule({
-    log,
-    bus,
-    config: DEFAULT_CONFIG,
-    tunnel: tunnel as never,
-    control,
+    log, bus, control, licensing,
+    config: { ...DEFAULT_CONFIG, directMode: true }, // "streaming" without ffmpeg
+    tunnel: { baseUrl: 'http://127.0.0.1:1', isOpen: true, async open() {}, async close() {} } as never,
     video: video as never,
-    licensing,
     outputPlatform: 'win32',
   });
+  const token = () => signLicenseToken({
+    v: 1, licenseId: 'lic_1', instanceId: 'inst_1', plan: 'pro', machineHash,
+    issuedAt: new Date(clock.now).toISOString(), maxDevices: 3,
+  }, privateKeyPem);
+  return { licensing, control, pipeline, clock, token };
+}
 
-  // Day 0: trial is active -> 1080p60 & AI blur are unlocked!
+const locked = (err: unknown) => AppError.is(err) && err.code === 'license_required';
+
+test('everything works in the trial and everything is locked after it', async () => {
+  const { licensing, control, pipeline, clock, token } = await setup('lock');
+
   assert.equal(licensing.entitlementState, 'trial');
   assert.equal(licensing.getStatus().trial.daysLeft, 7);
-  await pipeline.applySettings({ resolution: { width: 1920, height: 1080 }, fps: 60, blurFallback: { enabled: true } });
-  assert.equal(control.settings?.resolution.height, 1080);
-  assert.equal(control.settings?.fps, 60);
-
-  // Advance clock 8 days -> trial expired -> Free tier
-  clock += 8 * DAY_MS;
-  assert.equal(licensing.entitlementState, 'free');
-
-  // Free blocks 1080p, 60fps, AI blur, lens switch, zoom, look changes, presets
-  await assert.rejects(
-    () => pipeline.applySettings({ resolution: { width: 1920, height: 1080 } }),
-    (err: unknown) => AppError.is(err) && err.code === 'pro_required',
-  );
-  await assert.rejects(
-    () => pipeline.applySettings({ fps: 60 }),
-    (err: unknown) => AppError.is(err) && err.code === 'pro_required',
-  );
-  await assert.rejects(
-    () => pipeline.applySettings({ blurFallback: { enabled: true } }),
-    (err: unknown) => AppError.is(err) && err.code === 'pro_required',
-  );
-  await assert.rejects(
-    () => pipeline.applySettings({ lens: 'front' }),
-    (err: unknown) => AppError.is(err) && err.code === 'pro_required',
-  );
-  assert.throws(
-    () => licensing.updateLook({ lut: 'kodak', studioLight: true }),
-    (err: unknown) => AppError.is(err) && err.code === 'pro_required',
-  );
-
-  // Free allows 720p30 + mirror + rotation
-  await pipeline.applySettings({ resolution: { width: 1280, height: 720 }, fps: 30, mirror: true, rotation: 90 });
-  assert.equal(control.settings?.mirror, true);
-
-  // 10s Pro preview unlocks Pro temporarily
-  licensing.startPreview('4K & LUT');
-  assert.equal(licensing.entitlementState, 'preview');
   await pipeline.applySettings({ resolution: { width: 1920, height: 1080 }, fps: 60 });
-  assert.equal(control.settings?.resolution.height, 1080);
+  assert.equal(control.settings?.fps, 60);
+  licensing.updateLook({ lut: 'kodak' });
 
-  // Ending preview reverts to Free and re-blocks Pro
-  licensing.endPreview();
-  assert.equal(licensing.entitlementState, 'free');
-  await assert.rejects(
-    () => pipeline.applySettings({ zoom: 2.5 }),
-    (err: unknown) => AppError.is(err) && err.code === 'pro_required',
-  );
+  clock.now += 8 * DAY_MS;
+  assert.equal(licensing.entitlementState, 'expired');
+  assert.equal(licensing.getStatus().unlocked, false);
+  // Not only the big features: even a mirror toggle is refused.
+  await assert.rejects(() => pipeline.start(), locked);
+  await assert.rejects(() => pipeline.applySettings({ mirror: true }), locked);
+  assert.throws(() => licensing.updateLook({ contrast: 5 }), locked);
+  assert.throws(() => licensing.savePreset({ name: 'x', look: {}, resolution: '1280x720', fps: 30 }), locked);
 
-  // Offline Ed25519 token activation unlocks Pro forever (even offline)
-  const offlineToken = signLicenseToken(
-    {
-      v: 1,
-      licenseId: 'lic_offline_1',
-      instanceId: 'inst_offline_1',
-      plan: 'pro',
-      machineHash,
-      issuedAt: new Date(clock).toISOString(),
-      maxDevices: 3,
-    },
-    privateKeyPem,
-  );
-  await licensing.activate(offlineToken);
-  assert.equal(licensing.entitlementState, 'pro');
-  await pipeline.applySettings({ resolution: { width: 3840, height: 2160 }, fps: 30, zoom: 2.0 });
+  await licensing.activate(token());
+  assert.equal(licensing.entitlementState, 'licensed');
+  await pipeline.applySettings({ resolution: { width: 3840, height: 2160 }, fps: 30 });
   assert.equal(control.settings?.resolution.width, 3840);
-
+  // The look chosen in the trial is still there.
+  assert.equal(licensing.look.lut, 'kodak');
   licensing.stop();
 });
 
-test('buildFfmpegArgs enforces maxFps cap on Free and applies look filters on Pro', () => {
-  const freeArgs = buildFfmpegArgs({
-    profile: 'fmp4',
-    baseUrl: 'http://127.0.0.1:8080',
-    token: '',
-    settings: { ...DEFAULT_SETTINGS, resolution: { width: 1280, height: 720 }, fps: 60 },
-    outputSize: { width: 1280, height: 720 },
-    maxFps: 30,
-    targets: { videoDevice: '/dev/video9', platform: 'linux' },
-  });
-  const freeVf = freeArgs[freeArgs.indexOf('-vf') + 1] ?? '';
-  assert.ok(freeVf.includes('scale=1280:720'));
-  assert.ok(freeVf.includes('fps=30'));
-  assert.ok(!freeVf.includes('vignette='));
-  assert.ok(freeArgs.includes('-an'));
+test('a trial that ends during a call does not cut it, but blocks the next start', async () => {
+  const { licensing, pipeline, clock } = await setup('mid-call');
+  await pipeline.start();
+  assert.equal(pipeline.state, 'STREAMING');
+  clock.now += 8 * DAY_MS;
+  assert.equal(licensing.unlocked, false);
+  assert.equal(pipeline.state, 'STREAMING');
+  await pipeline.stop();
+  await assert.rejects(() => pipeline.start(), locked);
+  licensing.stop();
+});
 
-  const proArgs = buildFfmpegArgs({
-    profile: 'fmp4',
-    baseUrl: 'http://127.0.0.1:8080',
-    token: '',
-    settings: { ...DEFAULT_SETTINGS, resolution: { width: 1920, height: 1080 }, fps: 60 },
-    outputSize: { width: 1920, height: 1080 },
-    look: { ...DEFAULT_LOOK_SETTINGS, studioLight: true, lut: 'kodak', contrast: 12, vignette: 40 },
-    targets: { videoDevice: '/dev/video9', platform: 'linux' },
-  });
-  const proVf = proArgs[proArgs.indexOf('-vf') + 1] ?? '';
-  assert.ok(proVf.includes('scale=1920:1080'));
-  assert.ok(!proVf.includes('fps=30'));
-  assert.ok(proVf.includes('eq='));
-  assert.ok(proVf.includes('colorbalance='));
-  assert.ok(proVf.includes('vignette='));
+test('changing the resolution lowers the frame rate and raises the bitrate as needed', async () => {
+  const { licensing, control, pipeline } = await setup('complete');
+  await pipeline.applySettings({ resolution: { width: 1920, height: 1080 }, fps: 60 });
+  assert.equal(control.settings?.bitrate, 12_000_000);
+  // This phone does 4K at 30 only.
+  await pipeline.applySettings({ resolution: { width: 3840, height: 2160 } });
+  assert.equal(control.settings?.fps, 30);
+  assert.equal(control.settings?.bitrate, 20_000_000);
+  // iOS ignores stabilization until the camera restarts, so something must restart it.
+  await pipeline.applySettings({ stabilization: 'off' });
+  assert.equal(control.settings?.stabilization, 'off');
+  assert.notEqual(control.settings?.bitrate, 20_000_000);
+  licensing.stop();
+});
+
+test('the look reaches the ffmpeg output', () => {
+  const vf = (look: Partial<typeof DEFAULT_LOOK_SETTINGS>) => {
+    const args = buildFfmpegArgs({
+      profile: 'fmp4', baseUrl: 'http://127.0.0.1:8080', token: '',
+      settings: { ...DEFAULT_SETTINGS, fps: 60 },
+      outputSize: { width: 1920, height: 1080 },
+      look: { ...DEFAULT_LOOK_SETTINGS, ...look },
+      targets: { videoDevice: '/dev/video9', platform: 'linux' },
+    });
+    return args[args.indexOf('-vf') + 1] ?? '';
+  };
+  const neutral = vf({});
+  assert.ok(neutral.includes('scale=1920:1080') && !/eq=|colorbalance|vignette/.test(neutral));
+  // Every control changes the output.
+  for (const look of [
+    { lut: 'kodak' }, { lut: 'teal' }, { lut: 'studio' }, { lut: 'mono' }, { lut: 'warm' },
+    { contrast: 10 }, { saturation: -20 }, { wbKelvin: 6200 }, { studioLight: true },
+  ] as const) assert.notEqual(vf(look), neutral, JSON.stringify(look));
+  assert.match(vf({ studioLight: true, vignette: 40 }), /vignette=/);
 });
 
 test('LicensingModule online activate -> offline reload -> deactivate round-trip', async () => {
@@ -267,11 +234,11 @@ test('LicensingModule online activate -> offline reload -> deactivate round-trip
     });
     await mod1.start();
     const activated = await mod1.activate('WEBCAMO-PRO-ONLINE-9999');
-    assert.equal(activated.tier, 'pro');
+    assert.equal(activated.tier, 'licensed');
     assert.equal(activated.license?.active, true);
     mod1.stop();
 
-    // Reload completely offline -> still verified Pro!
+    // Reload completely offline -> still licensed
     const modOffline = new LicensingModule({
       log,
       bus,
@@ -283,7 +250,7 @@ test('LicensingModule online activate -> offline reload -> deactivate round-trip
       now: () => now + 20 * DAY_MS,
     });
     await modOffline.start();
-    assert.equal(modOffline.entitlementState, 'pro');
+    assert.equal(modOffline.entitlementState, 'licensed');
     modOffline.stop();
 
     // Online deactivate removes local token and frees slot
@@ -300,7 +267,7 @@ test('LicensingModule online activate -> offline reload -> deactivate round-trip
     await mod2.start();
     const afterDeact = await mod2.deactivate();
     assert.equal(afterDeact.license, null);
-    assert.equal(afterDeact.tier, 'free');
+    assert.equal(afterDeact.tier, 'expired');
     mod2.stop();
   } finally {
     await new Promise<void>((r) => srv.close(() => r()));

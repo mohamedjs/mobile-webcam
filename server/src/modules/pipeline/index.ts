@@ -1,18 +1,13 @@
 import {
+  defaultBitrateFor,
+  frameRatesFor,
   requiresRestart,
+  type AppliedResult,
   type PipelineState,
   type Settings,
   type SettingsPatch,
   type StreamProfile,
 } from '@mobile-webcam/shared';
-import {
-  FREE_MAX_FPS,
-  checkPatchEntitlement,
-  clampLookForTier,
-  clampSettingsForTier,
-  hasProAccess,
-  type EntitlementState,
-} from '@mobile-webcam/licensing';
 import type { EventBus } from '../../kernel/events/EventBus.js';
 import type { Logger } from '../../kernel/logging/logger.js';
 import { AppError } from '../../kernel/errors/AppError.js';
@@ -25,6 +20,7 @@ import { buildFfmpegArgs } from './domain/FfmpegArgs.js';
 import { FfmpegProcess } from './infrastructure/FfmpegProcess.js';
 import { PlaceholderFeed } from './infrastructure/PlaceholderFeed.js';
 import { StreamProxy } from './infrastructure/StreamProxy.js';
+import type { MeasuredStream } from './infrastructure/StreamMeter.js';
 
 export { buildFfmpegArgs, buildPlaceholderArgs } from './domain/FfmpegArgs.js';
 
@@ -34,6 +30,14 @@ const MAX_FFMPEG_RETRIES = 5;
 const CAPTURE_WAIT_MS = 8000;
 /** Minimum gap between two automatic quality reductions. */
 const DEGRADE_COOLDOWN_MS = 30_000;
+/** How long a change gets to show up in the stream that arrives. */
+const CONFIRM_MS = 6000;
+/** Once the new size arrives, a rate still off after this long is the real rate. */
+const SETTLE_MS = 2200;
+/** Sensors and encoders land a little under the nominal rate (4K60 gives ~52). */
+const FPS_TOLERANCE = 0.15;
+/** Slider drags send many look changes; each one restarts the desktop ffmpeg. */
+const LOOK_DEBOUNCE_MS = 400;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -67,6 +71,13 @@ export class PipelineModule {
   /** Quality before the first automatic reduction, restored when it cools down. */
   #preDegrade: Pick<Settings, 'resolution' | 'fps' | 'bitrate'> | null = null;
   #lastDegradeAt = 0;
+  /**
+   * The current stream was started with access. A trial that runs out during a
+   * call must not cut it: reconnects inside this session stay allowed.
+   */
+  #sessionOpen = false;
+  #outputSize: { width: number; height: number } | null = null;
+  #lookTimer: NodeJS.Timeout | null = null;
 
   constructor(deps: {
     log: Logger;
@@ -104,33 +115,17 @@ export class PipelineModule {
       void this.#onDeviceDisconnected();
     });
     this.#bus.on('license.changed', (e) => {
-      if (!e.proUnlocked && this.#state === 'STREAMING') {
-        void this.#enforceFreeCapsLive();
+      // A key entered on the lock screen starts the waiting phone at once.
+      if (e.unlocked && this.#state === 'READY' && this.#config.autoStart && this.#control.settings) {
+        void this.start().catch((err) => this.#log.warn({ err }, 'could not start after unlocking'));
       }
     });
-  }
-
-  get #entitlement(): EntitlementState {
-    return this.#licensing?.entitlementState ?? 'pro';
-  }
-
-  async #enforceFreeCapsLive(): Promise<void> {
-    const current = this.#control.settings;
-    if (!current || hasProAccess(this.#entitlement)) return;
-    const { settings: clamped, clampedFields } = clampSettingsForTier(current, 'free');
-    if (clampedFields.length === 0) return;
-    this.#log.info({ clampedFields }, 'entitlement dropped to Free; reverting Pro settings to 720p30');
-    const patch: SettingsPatch = {};
-    if (clampedFields.includes('resolution')) patch.resolution = clamped.resolution;
-    if (clampedFields.includes('fps')) patch.fps = clamped.fps;
-    if (clampedFields.includes('blurFallback')) patch.blurFallback = clamped.blurFallback;
-    if (clampedFields.includes('cinematic')) patch.cinematic = clamped.cinematic;
-    if (clampedFields.includes('zoom')) patch.zoom = clamped.zoom;
-    if (clampedFields.includes('exposure')) patch.exposure = clamped.exposure;
-    if (clampedFields.includes('focus')) patch.focus = clamped.focus;
-    if (clampedFields.includes('whiteBalance')) patch.whiteBalance = clamped.whiteBalance;
-    await this.applySettings(patch, 'auto').catch((err) => {
-      this.#log.warn({ err }, 'failed to re-clamp phone settings on Free fallback');
+    this.#bus.on('look.changed', () => {
+      if (this.#lookTimer) clearTimeout(this.#lookTimer);
+      this.#lookTimer = setTimeout(() => {
+        this.#lookTimer = null;
+        void this.restartOutput().catch((err) => this.#log.warn({ err }, 'could not apply the look'));
+      }, LOOK_DEBOUNCE_MS);
     });
   }
 
@@ -139,6 +134,10 @@ export class PipelineModule {
   get ffmpegStats() { return this.#ffmpeg.stats; }
   /** Bytes received from the phone in the current fMP4 run (0 for MJPEG). */
   get inputBytes(): number { return this.#streamProxy.bytes; }
+  /** Size and frame rate really arriving from the phone. */
+  get measured(): MeasuredStream | null { return this.#streamProxy.measured; }
+  /** Size of the virtual camera, which an open call can hold at its old size. */
+  get outputSize(): { width: number; height: number } | null { return this.#outputSize; }
   get platform(): 'ios' | 'android' { return this.#platform; }
 
   get profile(): StreamProfile {
@@ -166,7 +165,8 @@ export class PipelineModule {
       await this.#tunnel.open({ platform: this.#platform, udid: this.#udid ?? '' });
       await this.#control.waitForReady();
       this.#transition('READY');
-      if (this.#config.autoStart) await this.start();
+      // Locked: stay READY; the dashboard shows the lock screen.
+      if (this.#config.autoStart && (this.#licensing?.unlocked ?? true)) await this.start();
     } catch (e) {
       // Report once per plug-in; the retries below are silent.
       if (!this.#readyErrorShown) {
@@ -206,6 +206,7 @@ export class PipelineModule {
   }
 
   async #onDeviceDisconnected(): Promise<void> {
+    this.#sessionOpen = false;
     this.#clearResumeWatch();
     await this.#stopFfmpeg();
     await this.#tunnel.close('device disconnected');
@@ -241,11 +242,13 @@ export class PipelineModule {
 
   async start(): Promise<void> {
     if (this.#state === 'STREAMING') return;
+    if (!this.#sessionOpen) this.#licensing?.requireAccess();
     const settings = this.#control.settings;
     if (!settings) throw new AppError({ code: 'device_not_found', message: 'Phone is not ready' });
 
     if (this.#config.directMode) {
       this.#log.info('direct mode: OBS reads the phone; no local pipeline');
+      this.#sessionOpen = true;
       this.#transition('STREAMING');
       return;
     }
@@ -253,38 +256,21 @@ export class PipelineModule {
     await this.#placeholder.stop();
     await this.#video.ensure();
 
-    // Enforce tier caps in the pipeline itself (Free caps at 720p30 and disables Pro effects).
-    const tier = this.#entitlement;
-    const { settings: effective, clampedFields } = clampSettingsForTier(settings, tier);
-    if (clampedFields.length > 0) {
-      this.#log.info({ tier, clampedFields }, 'clamping stream output to Free tier (720p30)');
-    }
-    this.#lastKnownResolution = effective.resolution;
+    this.#lastKnownResolution = settings.resolution;
 
     // Must happen BEFORE ffmpeg opens the device. docs/06 §2.3.
     // forceFormat retries: the placeholder we just killed can still hold the
     // node briefly, and set-caps against a held node silently does nothing.
     const pinned = await this.#video.forceFormat(
-      effective.resolution.width,
-      effective.resolution.height,
-      effective.fps,
+      settings.resolution.width,
+      settings.resolution.height,
+      settings.fps,
     );
 
     // Scale to what the device REALLY is, not what we asked for. A mismatch
     // does not error — it shears the picture. docs/08 §7.2c.
-    const rawOutputSize = pinned ?? effective.resolution;
-    const outputSize = hasProAccess(tier)
-      ? rawOutputSize
-      : {
-          width: Math.min(rawOutputSize.width, 1280),
-          height: Math.min(rawOutputSize.height, 720),
-        };
-    if (outputSize.width !== effective.resolution.width) {
-      this.#log.warn(
-        { requested: effective.resolution, actual: outputSize },
-        'device format differs from the requested resolution; scaling to the device',
-      );
-    }
+    const outputSize = pinned ?? settings.resolution;
+    this.#outputSize = outputSize;
 
     const generation = ++this.#generation;
     let baseUrl = this.#tunnel.baseUrl;
@@ -296,18 +282,16 @@ export class PipelineModule {
       baseUrl = `http://127.0.0.1:${proxyPort}`;
     }
 
-    const activeLook = this.#licensing ? clampLookForTier(this.#licensing.look, tier) : undefined;
     const args = buildFfmpegArgs({
       profile: this.profile,
       baseUrl,
       token: this.profile === 'fmp4' ? '' : this.#config.token,
-      settings: effective,
+      settings,
       outputSize,
-      ...(!hasProAccess(tier) ? { maxFps: FREE_MAX_FPS } : {}),
-      ...(activeLook && hasProAccess(tier) ? { look: activeLook } : {}),
+      ...(this.#licensing ? { look: this.#licensing.look } : {}),
       // iOS mirrors in AVCaptureConnection; Android's encoder surface cannot,
       // so the desktop flips the picture for it.
-      mirror: this.#platform === 'android' && effective.mirror,
+      mirror: this.#platform === 'android' && settings.mirror,
       targets: {
         videoDevice: this.#video.path,
         ...(this.#outputPlatform ? { platform: this.#outputPlatform } : {}),
@@ -316,6 +300,7 @@ export class PipelineModule {
 
     this.#log.info({ profile: this.profile, generation, size: outputSize, fps: settings.fps }, 'starting ffmpeg');
     this.#ffmpeg.start(args, (reason) => void this.#onFfmpegExit(generation, reason));
+    this.#sessionOpen = true;
     this.#transition('STREAMING');
     // Clear the failure streak once a run has stayed up for a while.
     setTimeout(() => {
@@ -324,6 +309,7 @@ export class PipelineModule {
   }
 
   async stop(): Promise<void> {
+    this.#sessionOpen = false;
     this.#clearResumeWatch();
     await this.#stopFfmpeg();
     if (this.#state === 'STREAMING') {
@@ -336,6 +322,7 @@ export class PipelineModule {
     this.#generation += 1;
     await this.#ffmpeg.stop();
     await this.#streamProxy.stop();
+    await this.#video.release();
   }
 
   /** Poll /health until the phone reports a running camera. */
@@ -366,6 +353,7 @@ export class PipelineModule {
     // An exit from a run we already replaced must not touch the new one.
     if (generation !== this.#generation || this.#restarting) return;
     await this.#streamProxy.stop();
+    await this.#video.release();
     this.#log.warn({ reason }, 'ffmpeg exited');
     if (this.#state !== 'STREAMING') return;
     this.#transition('READY');
@@ -435,39 +423,52 @@ export class PipelineModule {
    * phone closing the old stream is not mistaken for a failure; then we wait
    * until the phone reports the new capture running instead of guessing a delay.
    */
-  applySettings(patch: SettingsPatch, source: 'user' | 'auto' = 'user'): Promise<void> {
+  applySettings(patch: SettingsPatch, source: 'user' | 'auto' = 'user'): Promise<AppliedResult | null> {
     // One change at a time: two quick clicks in the dashboard must not run two
     // camera restarts on top of each other.
     const run = this.#settingsChain.then(() => this.#applySettings(patch, source));
+    this.#settingsChain = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  /**
+   * Restart only the desktop side (look or output mode changed). The phone's
+   * camera keeps running, so this is a short freeze and not a camera restart.
+   */
+  restartOutput(): Promise<void> {
+    const run = this.#settingsChain.then(async () => {
+      if (this.#state !== 'STREAMING' || this.#restarting) return;
+      this.#restarting = true;
+      this.#transition('RECONFIGURING');
+      try {
+        await this.#stopFfmpeg();
+      } finally {
+        this.#restarting = false;
+        this.#transition('READY');
+      }
+      await this.start();
+    });
     this.#settingsChain = run.catch(() => undefined);
     return run;
   }
 
   #settingsChain: Promise<void> = Promise.resolve();
 
-  async #applySettings(patch: SettingsPatch, source: 'user' | 'auto'): Promise<void> {
+  async #applySettings(requested: SettingsPatch, source: 'user' | 'auto'): Promise<AppliedResult | null> {
     if (source === 'user') {
-      // Server-side Pro entitlement gate: Free caps at 720p30 and disables Pro features.
-      if (this.#licensing && this.#control.settings) {
-        const check = checkPatchEntitlement(patch, this.#control.settings, this.#entitlement);
-        if (!check.allowed) {
-          throw new AppError({
-            code: 'pro_required',
-            message: check.message,
-          });
-        }
-      }
+      this.#licensing?.requireAccess();
       // The user chose a quality by hand; do not "restore" over it later.
       this.#preDegrade = null;
       this.clearDegraded();
     }
+    const patch = source === 'user' ? this.#completePatch(requested) : requested;
 
     const restart = requiresRestart(patch)
       && this.#state === 'STREAMING'
       && !this.#config.directMode;
     if (!restart) {
       await this.#control.applySettings(patch);
-      return;
+      return null;
     }
 
     this.#restarting = true;
@@ -477,7 +478,7 @@ export class PipelineModule {
       await this.#stopFfmpeg();
       let settings: Settings;
       try {
-        ({ settings } = await this.#control.applySettings(patch));
+        ({ settings } = await this.#applyToPhone(patch));
       } catch (e) {
         // Rejected (e.g. invalid value): the phone kept its old capture, so
         // bring the old stream back before reporting the error.
@@ -492,10 +493,10 @@ export class PipelineModule {
           message: 'The phone did not restart its camera with the new settings.',
         });
       }
-      await this.#video.pinCaps(settings.resolution.width, settings.resolution.height, settings.fps);
       this.#restarting = false;
       this.#transition('READY');
       await this.start();
+      return await this.#confirm(settings);
     } catch (e) {
       if (this.#restarting) {
         this.#restarting = false;
@@ -508,6 +509,85 @@ export class PipelineModule {
     } finally {
       this.#restarting = false;
     }
+  }
+
+  /** Add what a change needs to really work on the phone. */
+  #completePatch(patch: SettingsPatch): SettingsPatch {
+    const current = this.#control.settings;
+    const caps = this.#control.capabilities;
+    if (!current || !caps) return patch;
+    const next = { ...patch };
+
+    const resolution = {
+      width: patch.resolution?.width ?? current.resolution.width,
+      height: patch.resolution?.height ?? current.resolution.height,
+    };
+    if (patch.resolution && patch.fps === undefined) {
+      // 1080p120 to 4K: take the best rate 4K has instead of refusing.
+      const rates = frameRatesFor(caps, resolution);
+      if (rates.length > 0 && !rates.includes(current.fps)) {
+        next.fps = rates.filter((f) => f <= current.fps).at(-1) ?? rates[0]!;
+      }
+    }
+    if ((patch.resolution || patch.fps !== undefined) && patch.bitrate === undefined && this.#config.autoBitrate) {
+      next.bitrate = defaultBitrateFor(resolution.width, resolution.height, next.fps ?? current.fps);
+    }
+    const restartsPhone = next.resolution || next.fps !== undefined || next.bitrate !== undefined || next.lens !== undefined;
+    if (patch.stabilization !== undefined && this.#platform === 'ios' && !restartsPhone) {
+      // The iOS app stores stabilization but only uses it when the camera
+      // starts. A bitrate nudge too small to see makes it restart.
+      next.bitrate = current.bitrate + (current.bitrate >= 39_000_000 ? -1000 : 1000);
+    }
+    return next;
+  }
+
+  /** The new lens may not have the current mode; fall back to one every phone has. */
+  async #applyToPhone(patch: SettingsPatch): Promise<{ settings: Settings }> {
+    try {
+      return await this.#control.applySettings(patch);
+    } catch (e) {
+      if (patch.lens === undefined || patch.resolution || patch.fps !== undefined) throw e;
+      this.#log.warn({ err: e, lens: patch.lens }, 'lens refused the current mode; trying 1080p30');
+      return this.#control.applySettings({
+        ...patch,
+        resolution: { width: 1920, height: 1080 },
+        fps: 30,
+        ...(this.#config.autoBitrate ? { bitrate: defaultBitrateFor(1920, 1080, 30) } : {}),
+      });
+    }
+  }
+
+  /** Compare what was asked for with what arrives, so the dashboard never guesses. */
+  async #confirm(settings: Settings): Promise<AppliedResult> {
+    const requested = { ...settings.resolution, fps: settings.fps };
+    const sizeOk = (m: MeasuredStream) => m.width === requested.width && m.height === requested.height;
+    const fpsOk = (m: MeasuredStream) => Math.abs(m.fps - requested.fps) <= requested.fps * FPS_TOLERANCE;
+
+    let measured: MeasuredStream | null = null;
+    // MJPEG has no boxes to read; nothing to compare.
+    const readable = this.profile === 'fmp4' && !this.#config.directMode;
+    const until = Date.now() + CONFIRM_MS;
+    let firstRightSize = 0;
+    while (readable && Date.now() < until) {
+      measured = this.measured;
+      if (measured && sizeOk(measured)) {
+        firstRightSize ||= Date.now();
+        if (fpsOk(measured) || Date.now() - firstRightSize > SETTLE_MS) break;
+      }
+      await sleep(150);
+    }
+
+    const output = this.#outputSize;
+    const reason: AppliedResult['reason'] = !readable ? undefined
+      : !measured ? 'no_stream'
+        : !sizeOk(measured) ? 'size'
+          : !fpsOk(measured) ? 'fps'
+            : output && (output.width !== requested.width || output.height !== requested.height) ? 'output_held'
+              : undefined;
+    const applied: AppliedResult = { ok: !reason, requested, measured, output, ...(reason ? { reason } : {}) };
+    this.#log.info({ applied }, 'settings confirmed against the stream');
+    this.#bus.emit({ type: 'settings.applied', applied });
+    return applied;
   }
 
   /**
@@ -605,6 +685,7 @@ export class PipelineModule {
   }
 
   async shutdown(): Promise<void> {
+    if (this.#lookTimer) clearTimeout(this.#lookTimer);
     this.#clearResumeWatch();
     this.#clearReadyRetry();
     this.#deviceAttached = false;

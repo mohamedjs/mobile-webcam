@@ -66,16 +66,7 @@ else
   fi
 fi
 
-# 4 — pin caps ----------------------------------------------------------------
-# Without this, exclusive_caps=1 leaves the device capture-only after the first
-# producer exits and the next ffmpeg run cannot open it. docs/06 §2.3.
-if [ -e "$VIDEO_DEV" ]; then
-  say "Pinning caps on $VIDEO_DEV (YUYV 1920x1080@30)"
-  v4l2loopback-ctl set-caps "YUYV:1920x1080@30" "$VIDEO_DEV" 2>/dev/null \
-    || warn "set-caps failed — will retry at stream start"
-fi
-
-# 5 — video group -------------------------------------------------------------
+# 4 — video group -------------------------------------------------------------
 GROUPS_LIST="$(id -nG "$USER")"
 if grep -qx video <<<"${GROUPS_LIST// /$'\n'}"; then
   say "$USER is in the video group"
@@ -87,7 +78,7 @@ else
   fi
 fi
 
-# 6 — device ------------------------------------------------------------------
+# 5 — device ------------------------------------------------------------------
 DEVICES="$(idevice_id -l 2>/dev/null || true)"
 if [ -n "$DEVICES" ]; then
   say "iPhone paired: $(head -1 <<<"$DEVICES")"

@@ -60,9 +60,6 @@ if [ "$IS_CONTAINER" -eq 0 ]; then
         fi
     fi
 
-    if [ -e /dev/video9 ] && hash v4l2loopback-ctl 2>/dev/null; then
-        v4l2loopback-ctl set-caps "YUYV:1920x1080@30" /dev/video9 >/dev/null 2>&1 || true
-    fi
 else
     echo "webcamo: container/chroot detected — skipping live modprobe/udev activation."
 fi

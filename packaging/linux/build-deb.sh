@@ -12,6 +12,7 @@ rm -rf "$DIST"
 mkdir -p "$DIST/static"
 cp "$ROOT/server/dist/webcamo-bundle.cjs" "$DIST/webcamo-bundle.cjs"
 cp -r "$ROOT/server/dist/static/." "$DIST/static/"
+install -m755 "$ROOT/server/dist/native/webcamo-v4l2" "$DIST/webcamo-v4l2"
 cat <<'EOF' > "$DIST/webcamo"
 #!/usr/bin/env bash
 DIR="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")" && pwd)"
@@ -65,7 +66,6 @@ if [ ! -f /.dockerenv ] && [ ! -f /run/.containerenv ] && ! { [ -x /usr/bin/isch
       modprobe v4l2loopback 2>/dev/null || echo "webcamo: could not load v4l2loopback automatically (check UEFI Secure Boot / dkms autoinstall)" >&2
     fi
   fi
-  [ -e /dev/video9 ] && command -v v4l2loopback-ctl >/dev/null && v4l2loopback-ctl set-caps "YUYV:1920x1080@30" /dev/video9 2>/dev/null || true
 fi
 for u in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
   systemctl --user -M "$u@" daemon-reload 2>/dev/null || true

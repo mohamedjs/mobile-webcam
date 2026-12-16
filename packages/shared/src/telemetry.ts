@@ -3,7 +3,11 @@ import { ThermalStateSchema } from './health.js';
 
 export const MetricsSampleSchema = z.object({
   at: z.number().int(),
+  /** Frames per second really arriving from the phone. */
   fps: z.number().min(0),
+  /** Size really arriving from the phone, and size of the virtual camera. */
+  input: z.object({ width: z.number(), height: z.number() }).nullable(),
+  output: z.object({ width: z.number(), height: z.number() }).nullable(),
   bitrate: z.number().min(0),
   droppedFrames: z.number().int().min(0),
   droppedSegments: z.number().int().min(0),

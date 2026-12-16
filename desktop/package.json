@@ -48,6 +48,12 @@
     ],
     "icon": "build/icon.png",
     "linux": {
+      "extraResources": [
+        {
+          "from": "../server/dist/native/webcamo-v4l2",
+          "to": "server/webcamo-v4l2"
+        }
+      ],
       "target": [
         "AppImage",
         "deb"

@@ -1,5 +1,7 @@
 import net from 'node:net';
 import type { Logger } from '../../../kernel/logging/logger.js';
+import { FrameSpreader } from './FrameSpreader.js';
+import { StreamMeter, type MeasuredStream } from './StreamMeter.js';
 
 /** No bytes from the phone for this long while connected = a dead stream. */
 const STALL_MS = 5000;
@@ -33,6 +35,7 @@ export class StreamProxy {
   #sockets = new Set<net.Socket>();
   #lastDataAt = 0;
   #bytes = 0;
+  #meter = new StreamMeter();
 
   constructor(deps: { log: Logger }) {
     this.#log = deps.log.child({ component: 'stream-proxy' });
@@ -51,10 +54,16 @@ export class StreamProxy {
     return this.#bytes;
   }
 
+  /** Size and frame rate really arriving, or null before the first second. */
+  get measured(): MeasuredStream | null {
+    return this.#meter.read(Date.now());
+  }
+
   async start(opts: StreamProxyOptions): Promise<number> {
     await this.stop();
     this.#lastDataAt = 0;
     this.#bytes = 0;
+    this.#meter = new StreamMeter();
 
     const server = net.createServer((client) => this.#handle(client, opts));
     this.#server = server;
@@ -81,10 +90,15 @@ export class StreamProxy {
     let head = Buffer.alloc(0);
     let stalled = false;
     let watchdog: NodeJS.Timeout | null = null;
+    // A new connection starts a new MP4 stream, with its own box boundaries.
+    const meter = new StreamMeter();
+    this.#meter = meter;
+    const spreader = new FrameSpreader((data) => { if (!client.destroyed) client.write(data); });
 
     const closeBoth = () => {
       if (watchdog) clearInterval(watchdog);
       watchdog = null;
+      spreader.close();
       phone.destroy();
       client.destroy();
       this.#sockets.delete(phone);
@@ -108,7 +122,8 @@ export class StreamProxy {
       this.#lastDataAt = Date.now();
       this.#bytes += chunk.length;
       if (headerDone) {
-        client.write(chunk);
+        meter.push(chunk, this.#lastDataAt);
+        spreader.push(chunk);
         return;
       }
 
@@ -140,7 +155,10 @@ export class StreamProxy {
       }
 
       client.write('HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nConnection: close\r\n\r\n');
-      if (body.length > 0) client.write(body);
+      if (body.length > 0) {
+        meter.push(body, this.#lastDataAt);
+        spreader.push(body);
+      }
     });
 
     phone.on('error', (err) => {
