@@ -41,17 +41,10 @@ Everything buildable and verifiable on Linux is already implemented, tested, and
 - [ ] Rebuild (`npm run build && bash site/build.sh`) and publish `site/` (GitHub Pages or your custom domain).
 
 ## 5. macOS Build, Signing & Notarization (On Your Mac)
-- [ ] Follow [`docs/design/MACOS-BUILD-CHECKLIST.md`](./MACOS-BUILD-CHECKLIST.md):
-  - Request Apple's `com.apple.developer.system-extension.install` Developer ID capability for `com.webcamo.desktop` and `com.webcamo.desktop.camera-extension`.
-  - Download the Developer ID provisioning profiles and export `APPLE_TEAM_ID`, `APPLE_SIGN_IDENTITY`, `WEBCAMO_MAC_PROVISIONING_PROFILE`, and notarization env vars.
-  - Run `bash desktop/scripts/mac-sign-and-notarize.sh`.
-  - Install to `/Applications/Webcamo.app`, approve Camera Extension in System Settings, verify in Zoom/Meet/Teams/OBS, and also test iOS app in Xcode / iOS Simulator.
+- [ ] Follow [`MACOS-BUILD-CHECKLIST.md`](./MACOS-BUILD-CHECKLIST.md): App IDs, certificate, profile, then one script.
 
-## 6. Windows Virtual Camera Build & Signing
-- [ ] Follow [`docs/design/WINDOWS-BUILD-CHECKLIST.md`](./WINDOWS-BUILD-CHECKLIST.md):
-  - Push branch and run `.github/workflows/windows-vcam.yml` on `windows-latest` to compile `WebcamoVCam.dll` + `Webcamo-Setup-*.exe` and confirm `regsvr32 /i:user` passes.
-  - Set up **Azure Trusted Signing** secrets in GitHub Actions so Windows SmartScreen trusts `WebcamoVCam.dll` and `Webcamo-Setup-*.exe`.
-  - Test install/uninstall + camera capture on Windows 11.
+## 6. Windows Signing and a Real PC
+- [ ] Follow [`WINDOWS-BUILD-CHECKLIST.md`](./WINDOWS-BUILD-CHECKLIST.md): Azure Trusted Signing, then try the installer on a Windows 11 PC. Windows 10 is not supported.
 
 ## 7. Mobile App Store Submissions (Free Companion Apps)
 - [ ] **Apple App Store Connect (`mobile/`):** build signed iOS archive on Mac (`com.mobilewebcam.app` or unified bundle ID), confirm camera-only privacy label (`NSCameraUsageDescription` only, zero microphone, zero IAP/external checkout links), upload screenshots from iOS Simulator/iPhone, and submit.

@@ -1,5 +1,5 @@
 # 106 — Frame feed: how the picture reaches the Windows and macOS cameras
-Status: in progress.     Builds on: 105-pro-controls.md
+Status: Windows proven in CI on Windows 11; macOS code proven in CI, not yet loaded by macOS (needs signing).     Builds on: 105-pro-controls.md
 
 ## 1. Why the old design could not work (Windows)
 Checked against Microsoft's documentation and samples on 2026-12-16:
@@ -41,3 +41,21 @@ Any program on this computer can connect, as with the dashboard port and with th
 - `webcamo-vcam-ctl --hold`: started by the daemon, owns the camera for as long as its stdin is open.
 - `webcamo-vcam-ctl --probe WxH@fps`: opens the camera like a call does and reports what it received.
 - Windows has no SIGTERM: the desktop shell closes the daemon's stdin to ask for a clean exit.
+- Windows gives a camera to **one program at a time**. So the dashboard never opens it: its preview gets the same frames, smaller, over `/api/preview`. Windows 11 24H2 can let several programs share a camera: Settings > Bluetooth & devices > Cameras > Webcamo > Advanced.
+
+## 4. macOS pieces
+- `WebcamoExtension`: camera extension, reads the feed with the shared reader. Publishes 4:2:0 at 1080p, 720p, 4K and 360p, 24 to 120 fps.
+- `activator.node`: macOS installs a system extension only when the app that contains it asks. Electron has no call for that; nothing asked before.
+- `macos/build.sh` uses the plain compilers. The Xcode project only existed to wrap these files in a second app.
+- A CMIO sink stream (the app pushes frames into the extension) was the other choice. It needs native capture code inside Electron and would be a second transport to test.
+
+## 5. Nothing else to install
+| | Windows | macOS | Linux (.deb) |
+|---|---|---|---|
+| ffmpeg | ours, inside the app | ours, inside the app | package dependency |
+| iPhone over USB | our own client + Apple's service (free "Apple Devices" app, once) | our own client + built into macOS | `usbmuxd`, `iproxy` |
+| Android over USB | adb | adb | package dependency |
+
+- **ffmpeg**: built from the official source by `packaging/tools/build-ffmpeg.sh`, LGPL 2.1, decoders and filters we use only. Licence, source link and configure line ship next to it. `eq` is GPL-only, so the look uses `lutyuv`.
+- **iPhone on Windows**: Apple's USB driver and service may not be shipped by others. The dashboard shows the Store link when it is missing.
+- **adb**: Apache 2.0. Not bundled yet; until then Windows and macOS need it on PATH.
