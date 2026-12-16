@@ -14,6 +14,9 @@ permissions:
   contents: write
 
 jobs:
+  tools:
+    uses: ./.github/workflows/tools.yml
+
   linux:
     runs-on: ubuntu-24.04
     steps:
@@ -42,6 +45,7 @@ jobs:
             desktop/release/Webcamo-*.AppImage
 
   macos:
+    needs: tools
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -49,10 +53,19 @@ jobs:
         with:
           node-version: 22
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tools-*
+          merge-multiple: true
+      - name: Unpack the bundled tools
+        shell: bash
+        run: mkdir -p desktop/tools && for t in tools-*.tar; do tar -C desktop/tools -xf "$t"; done
+
       - name: Build server and Electron macOS DMG (embeds CMIO extension when built)
         env:
           CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
+          WEBCAMO_REQUIRE_TOOLS: '1'
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
@@ -80,12 +93,21 @@ jobs:
           files: desktop/release/Webcamo-*.dmg
 
   windows:
+    needs: tools
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tools-*
+          merge-multiple: true
+      - name: Unpack the bundled tools
+        shell: bash
+        run: mkdir -p desktop/tools && for t in tools-*.tar; do tar -C desktop/tools -xf "$t"; done
 
       - name: Compile WebcamoVCam.dll (Media Foundation Virtual Camera)
         shell: pwsh
@@ -98,6 +120,7 @@ jobs:
           CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           WEBCAMO_REQUIRE_WIN_VCAM: '1'
+          WEBCAMO_REQUIRE_TOOLS: '1'
         run: |
           npm ci
           npm run build

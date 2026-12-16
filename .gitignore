@@ -15,3 +15,5 @@ mobile/modules/webcam-server/android/build/
 .expo/
 
 desktop/release/
+.cache/
+desktop/tools/

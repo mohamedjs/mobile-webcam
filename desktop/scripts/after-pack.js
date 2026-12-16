@@ -4,6 +4,28 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 /**
+ * ffmpeg (and adb) go next to the server, so nothing else has to be installed.
+ * Linux packages depend on the distribution's own. They come from
+ * packaging/tools; WEBCAMO_REQUIRE_TOOLS=1 makes a missing one an error.
+ */
+function copyTools(context) {
+  const windows = context.electronPlatformName === 'win32';
+  if (!windows && context.electronPlatformName !== 'darwin') return;
+  const from = path.join(context.packager.projectDir, 'tools', windows ? 'win-x64' : 'mac');
+  const resources = windows
+    ? path.join(context.appOutDir, 'resources')
+    : path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`, 'Contents', 'Resources');
+  if (!fs.existsSync(path.join(from, windows ? 'ffmpeg.exe' : 'ffmpeg'))) {
+    const msg = `[after-pack] ffmpeg not found in ${from}; see packaging/tools/build-ffmpeg.sh`;
+    if (process.env.WEBCAMO_REQUIRE_TOOLS === '1') throw new Error(msg);
+    console.warn(`${msg}. The app will look for it on PATH.`);
+    return;
+  }
+  fs.cpSync(from, path.join(resources, 'tools'), { recursive: true });
+  console.log(`[after-pack] Bundled tools -> ${path.join(resources, 'tools')}`);
+}
+
+/**
  * electron-builder afterPack hook.
  *
  * On macOS: embeds the prebuilt CoreMediaIO camera system extension into
@@ -18,6 +40,7 @@ const path = require('node:path');
  */
 module.exports = async function afterPack(context) {
   const projectRoot = path.resolve(context.packager.projectDir, '..');
+  copyTools(context);
 
   if (context.electronPlatformName === 'win32') {
     const vcamDir = process.env.WEBCAMO_WIN_VCAM_DIR

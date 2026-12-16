@@ -28,6 +28,9 @@ function findHelper(): string | null {
   return candidates.find((p): p is string => Boolean(p) && existsSync(p as string)) ?? null;
 }
 
+/** WEBCAMO_OUTPUT=feed tries the Windows and macOS path on Linux. */
+const USE_FEED = process.platform !== 'linux' || process.env.WEBCAMO_OUTPUT === 'feed';
+
 export class VideoDeviceModule {
   readonly #log: Logger;
   readonly #bus: EventBus;
@@ -41,7 +44,7 @@ export class VideoDeviceModule {
     this.#log = deps.log.child({ module: 'video-device' });
     this.#bus = deps.bus;
     this.#config = deps.config;
-    this.feed = process.platform === 'linux' ? null : new FrameFeed({ log: this.#log });
+    this.feed = USE_FEED ? new FrameFeed({ log: this.#log }) : null;
     this.#camera = process.platform === 'win32'
       ? new WindowsCamera({
         log: this.#log,
@@ -60,7 +63,7 @@ export class VideoDeviceModule {
   }
 
   async exists(): Promise<boolean> {
-    if (process.platform !== 'linux') return this.#camera?.ready ?? true;
+    if (USE_FEED) return this.#camera?.ready ?? true;
     try {
       await access(this.path);
       return true;
@@ -70,7 +73,7 @@ export class VideoDeviceModule {
   }
 
   async label(): Promise<string | null> {
-    if (process.platform !== 'linux') return 'Webcamo Virtual Camera';
+    if (USE_FEED) return 'Webcamo Virtual Camera';
     try {
       const raw = await readFile(
         `/sys/devices/virtual/video4linux/video${this.#config.video.deviceNr}/name`,
@@ -133,7 +136,7 @@ export class VideoDeviceModule {
    * one.
    */
   async actualFormat(): Promise<{ width: number; height: number } | null> {
-    if (process.platform !== 'linux') return null;
+    if (USE_FEED) return null;
     try {
       const { stdout } = await run('v4l2-ctl', ['-d', this.path, '--get-fmt-video'], {
         timeout: 5000,
@@ -191,7 +194,7 @@ export class VideoDeviceModule {
     fps: number,
     attempts = 5,
   ): Promise<{ width: number; height: number } | null> {
-    if (process.platform !== 'linux') return { width, height };
+    if (USE_FEED) return { width, height };
     let actual: { width: number; height: number } | null = null;
     for (let i = 0; i < attempts; i++) {
       if (i > 0) await new Promise((r) => setTimeout(r, 250));

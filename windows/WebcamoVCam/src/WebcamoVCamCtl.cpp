@@ -82,6 +82,10 @@ int Hold() {
   hr = camera->Start(nullptr);
   if (FAILED(hr)) {
     camera->Remove();
+    if (hr == E_ACCESSDENIED) {
+      return Fail(L"Windows blocks cameras for apps. Open Settings > Privacy & security > Camera and turn on "
+                  L"camera access and \"Let desktop apps access your camera\"", hr, 3);
+    }
     return Fail(L"Windows could not start the Webcamo camera", hr, 3);
   }
   wprintf(L"READY\n");

@@ -1,0 +1,40 @@
+# The programs that ship inside the Windows and macOS apps. Called by the other
+# workflows; built once and then taken from the cache.
+name: Bundled tools
+
+on:
+  workflow_call:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { target: win-x64, os: ubuntu-latest }
+          - { target: mac, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: desktop/tools/${{ matrix.target }}
+          key: tools-${{ matrix.target }}-${{ hashFiles('packaging/tools/**') }}
+      - name: Compilers
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          if [ "${{ matrix.target }}" = mac ]; then
+            brew install nasm
+          else
+            sudo apt-get update && sudo apt-get install -y nasm gcc-mingw-w64-x86-64
+          fi
+      - name: Build ffmpeg
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: packaging/tools/build-ffmpeg.sh ${{ matrix.target }}
+      - run: tar -C desktop/tools -cf tools-${{ matrix.target }}.tar ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          # tar keeps the executable bit, which artifacts drop
+          name: tools-${{ matrix.target }}
+          path: tools-${{ matrix.target }}.tar

@@ -185,6 +185,11 @@ if (HAS_FFMPEG) await video.feed.start(0);
 const pipeline = new PipelineModule({
   log, bus, config: config as never, tunnel: tunnel as never, control,
   video: video as never, outputPlatform: 'win32',
+  licensing: {
+    unlocked: true,
+    requireAccess() {},
+    look: { lut: 'kodak', contrast: 10, saturation: 10, wbKelvin: 6000, studioLight: true, keyLight: 40, vignette: 30, blur: 0 },
+  } as never,
 });
 
 const errors: string[] = [];

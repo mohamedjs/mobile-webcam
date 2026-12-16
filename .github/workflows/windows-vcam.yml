@@ -8,6 +8,9 @@ on:
       - 'server/src/modules/video-device/**'
       - 'desktop/build/windows/**'
       - 'desktop/scripts/after-pack.js'
+      - 'packaging/tools/**'
+      - 'packaging/ci/**'
+      - '.github/workflows/tools.yml'
       - 'desktop/package.json'
       - '.github/workflows/windows-vcam.yml'
   workflow_dispatch:
@@ -91,7 +94,11 @@ jobs:
           Get-WinEvent -FilterHashtable @{LogName='Application','System'; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue |
             Where-Object { $_.Message -match 'FrameServer|Webcamo|svchost|camera' } | Select-Object -First 20 | Format-List TimeCreated, ProviderName, Message
 
+  tools:
+    uses: ./.github/workflows/tools.yml
+
   installer:
+    needs: tools
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -107,6 +114,14 @@ jobs:
           cmake --build windows/WebcamoVCam/build --config Release
           if ($LASTEXITCODE) { exit 1 }
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tools-*
+          merge-multiple: true
+      - name: Unpack the bundled tools
+        shell: bash
+        run: mkdir -p desktop/tools && for t in tools-*.tar; do tar -C desktop/tools -xf "$t"; done
+
       - name: Build server bundle
         run: |
           npm ci
@@ -117,6 +132,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           WEBCAMO_REQUIRE_WIN_VCAM: '1'
+          WEBCAMO_REQUIRE_TOOLS: '1'
         run: |
           npm ci
           npm run dist -- --win nsis --publish never
