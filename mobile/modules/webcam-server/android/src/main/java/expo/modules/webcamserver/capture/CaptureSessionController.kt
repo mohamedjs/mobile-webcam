@@ -20,6 +20,7 @@ import android.view.Surface
 import expo.modules.webcamserver.encoding.FragmentedMP4Writer
 import expo.modules.webcamserver.encoding.FragmentedMP4WriterDelegate
 import expo.modules.webcamserver.support.Log
+import expo.modules.webcamserver.support.Resolution
 import expo.modules.webcamserver.support.Settings
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -46,6 +47,21 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
   companion object {
     var sharedCapture: CaptureSessionController? = null
       private set
+
+    @Suppress("UNCHECKED_CAST")
+    fun pickStartModes(wanted: Settings, lens: LensInfo, modes: List<Map<String, Any>>): List<Settings> {
+      if (modes.isEmpty()) return listOf(wanted)
+      val known = (modes as List<Map<String, Int>>).sortedByDescending { it.getValue("height") }
+      val fitting = known.filter { it.getValue("height") <= wanted.resolution.height }.ifEmpty { listOf(known.last()) }
+      return fitting.map { mode ->
+        wanted.deepCopy().apply {
+          this.lens = lens.id
+          resolution = Resolution(mode.getValue("width"), mode.getValue("height"))
+          fps = minOf(wanted.fps, mode.getValue("maxFps"))
+          zoom = wanted.zoom.coerceIn(lens.minZoom, lens.maxZoom)
+        }
+      }
+    }
 
     private const val OPEN_TIMEOUT_MS = 4000L
     /** Exposure, colour and focus need this long to settle before a lock is useful. */
@@ -104,9 +120,9 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
 
   // MARK: - Capabilities
 
-  fun capabilities(): Map<String, Any> {
+  fun capabilities(lensId: String = settings.lens): Map<String, Any> {
     val lenses = LensDiscovery.discover(context)
-    val selected = lenses.firstOrNull { it.id == settings.lens }
+    val selected = lenses.firstOrNull { it.id == lensId }
       ?: lenses.firstOrNull { it.id == "back-wide" } ?: lenses.firstOrNull()
     val chars = selected?.let { lens ->
       try { manager?.getCameraCharacteristics(lens.cameraId) } catch (_: Exception) { null }
@@ -131,6 +147,13 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
       "stabilization" to stabilization,
       "hdr" to false
     )
+  }
+
+  /** `wanted` made possible on this phone, then each smaller size, best first. */
+  fun startModes(wanted: Settings): List<Settings> {
+    val lenses = LensDiscovery.discover(context)
+    val lens = lenses.firstOrNull { it.id == wanted.lens } ?: lenses.firstOrNull() ?: return listOf(wanted)
+    return pickStartModes(wanted, lens, LensDiscovery.resolutions(context, lens.cameraId))
   }
 
   // MARK: - Preview
@@ -484,7 +507,9 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
     val ranges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: return null
     ranges.firstOrNull { it.lower == fps && it.upper == fps }?.let { return it }
     ranges.filter { it.upper == fps }.maxByOrNull { it.lower }?.let { return it }
-    return ranges.filter { it.upper >= fps }.minByOrNull { it.upper - fps }
+    // Of several with the same top, the steadiest: [7, 30] lets the camera fall
+    // to 7 in a dim room. The encoder then skips down to the rate asked for.
+    return ranges.filter { it.upper >= fps }.minWithOrNull(compareBy({ it.upper }, { -it.lower }))
   }
 
   private fun supportsVideoStabilization(chars: CameraCharacteristics): Boolean =

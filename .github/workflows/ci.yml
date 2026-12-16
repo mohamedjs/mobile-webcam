@@ -118,7 +118,7 @@ jobs:
 
       - name: Test the native module
         working-directory: mobile/android
-        run: ./gradlew :webcam-server:testReleaseUnitTest --no-daemon
+        run: ./gradlew :webcam-server:testDebugUnitTest --no-daemon
 
       - name: Build release APK
         working-directory: mobile/android

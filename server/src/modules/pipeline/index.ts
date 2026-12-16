@@ -567,13 +567,18 @@ export class PipelineModule {
       return await this.#control.applySettings(patch);
     } catch (e) {
       if (patch.lens === undefined || patch.resolution || patch.fps !== undefined) throw e;
-      this.#log.warn({ err: e, lens: patch.lens }, 'lens refused the current mode; trying 1080p30');
-      return this.#control.applySettings({
-        ...patch,
-        resolution: { width: 1920, height: 1080 },
-        fps: 30,
-        ...(this.#config.autoBitrate ? { bitrate: defaultBitrateFor(1920, 1080, 30) } : {}),
-      });
+      for (const [width, height] of [[1920, 1080], [1280, 720]] as const) {
+        this.#log.warn({ err: e, lens: patch.lens, height }, 'lens refused the mode; trying a smaller one');
+        try {
+          return await this.#control.applySettings({
+            ...patch,
+            resolution: { width, height },
+            fps: 30,
+            ...(this.#config.autoBitrate ? { bitrate: defaultBitrateFor(width, height, 30) } : {}),
+          });
+        } catch { /* the next one, then the first error */ }
+      }
+      throw e;
     }
   }
 

@@ -91,7 +91,7 @@ class WebcamServerModule : Module(), HTTPServerDelegate, CaptureSessionControlle
       val c = capture ?: throw IllegalStateException("Capture not initialized")
       val s = store ?: throw IllegalStateException("Store not initialized")
 
-      c.start(s.current, profile = "fmp4")
+      startCapture(c, s)
       try {
         server.start(port)
       } catch (e: Exception) {
@@ -184,6 +184,32 @@ class WebcamServerModule : Module(), HTTPServerDelegate, CaptureSessionControlle
         view.resizeMode = mode
       }
     }
+  }
+
+  /**
+   * Start with the stored settings, or the nearest mode this phone really does.
+   * The defaults (or settings from before an update) may name a lens or a mode
+   * it does not have, and a few phones list a size their camera then refuses.
+   */
+  private fun startCapture(c: CaptureSessionController, store: SettingsStore) {
+    val wanted = store.current
+    val candidates = c.startModes(wanted)
+    var failure: Exception? = null
+    for (mode in candidates) {
+      try {
+        c.start(mode, profile = "fmp4")
+        if (mode != wanted) {
+          Log.warn("started ${mode.resolution}@${mode.fps} instead of ${wanted.resolution}@${wanted.fps}")
+          store.replace(mode)
+        }
+        return
+      } catch (e: SecurityException) {
+        throw e // no permission: another mode will not help
+      } catch (e: Exception) {
+        failure = failure ?: e
+      }
+    }
+    throw failure ?: IllegalStateException("No camera available")
   }
 
   /**

@@ -102,6 +102,10 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   // 43 -> 5.5 ms at 30 fps, 22 -> 5.6 ms at 60 fps.
   args.push('-threads', '1');
 
+  // Output timestamps count in 1/fps by default. Two frames that arrive close
+  // together (USB, a busy phone) then get the same number and one is thrown away.
+  args.push('-enc_time_base', '1:1000000');
+
   const platform = targets.platform ?? (process.platform as 'linux' | 'darwin' | 'win32');
   if (targets.rawOutput) {
     // One write per chunk of a frame, at once; the daemon cuts them into frames.

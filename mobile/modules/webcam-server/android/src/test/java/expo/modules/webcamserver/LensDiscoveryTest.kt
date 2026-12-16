@@ -1,7 +1,10 @@
 package expo.modules.webcamserver
 
 import expo.modules.webcamserver.capture.CameraFacts
+import expo.modules.webcamserver.capture.CaptureSessionController
 import expo.modules.webcamserver.capture.LensDiscovery
+import expo.modules.webcamserver.support.Resolution
+import expo.modules.webcamserver.support.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -43,5 +46,16 @@ class LensDiscoveryTest {
     assertEquals(120, LensDiscovery.fpsFromDuration(8_333_333))
     assertEquals(24, LensDiscovery.fpsFromDuration(41_666_667))
     assertEquals(45, LensDiscovery.fpsFromDuration(22_000_000))
+  }
+
+  @Test fun `start falls back to what the phone has`() {
+    val lens = LensDiscovery.pickLenses(listOf(back("0", 24.0)))[0]
+    fun mode(w: Int, h: Int, f: Int) = mapOf("width" to w, "height" to h, "maxFps" to f)
+    val modes = listOf(mode(1280, 720, 30), mode(1920, 1080, 60), mode(3840, 2160, 30))
+    val wanted = Settings(lens = "back-tele", resolution = Resolution(1920, 1080), fps = 60, zoom = 20.0)
+    val got = CaptureSessionController.pickStartModes(wanted, lens, modes)
+    assertEquals(listOf(1080 to 60, 720 to 30), got.map { it.resolution.height to it.fps })
+    assertEquals(listOf("back-wide", 8.0), listOf(got[0].lens, got[0].zoom))
+    assertEquals(listOf(720), CaptureSessionController.pickStartModes(Settings(resolution = Resolution(640, 480)), lens, modes).map { it.resolution.height })
   }
 }
