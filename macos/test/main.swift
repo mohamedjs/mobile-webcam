@@ -62,7 +62,16 @@ case "source":
   want.frameDuration = CMTime(value: 1001, timescale: 60000)
   try source.setStreamProperties(want)
   report("set", try state())
-  // Start, change while running, stop, twice: must neither hang nor crash.
+  // Start, change while running, stop, twice: must neither hang nor crash, and
+  // each choice must give pictures of its own size.
+  let lock = NSLock()
+  var sizes: [String: Int] = [:]
+  source.deliver = { sample in
+    let image = CMSampleBufferGetImageBuffer(sample)!
+    lock.lock()
+    sizes["\(CVPixelBufferGetWidth(image))x\(CVPixelBufferGetHeight(image))", default: 0] += 1
+    lock.unlock()
+  }
   for i in 0..<2 {
     try source.startStream()
     Thread.sleep(forTimeInterval: 0.5)
@@ -71,7 +80,7 @@ case "source":
     Thread.sleep(forTimeInterval: 0.5)
     try source.stopStream()
   }
-  report("restarts", ["ok": true])
+  report("restarts", ["frames": sizes])
   withExtendedLifetime(camera) {}
 default:
   print("usage: camera-test pump W H FPS SECONDS | source")

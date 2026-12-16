@@ -79,7 +79,9 @@ try {
   assert.deepEqual(source.formats.list, ['1920x1080', '1280x720', '3840x2160', '640x360']);
   assert.deepEqual([source.default.index, source.default.fps], [1, 30], 'default is what the dashboard is set to');
   assert.deepEqual([source.set.index, source.set.fps], [1, 60], '59.94 is 60');
-  assert.ok(source.restarts.ok);
+  const { frames } = source.restarts;
+  assert.deepEqual(Object.keys(frames).sort(), ['1280x720', '1920x1080']);
+  assert.ok(frames['1280x720'] > 20 && frames['1920x1080'] > 10, JSON.stringify(frames));
   stop();
   console.log('MAC CAMERA CODE: PASS');
 } catch (e) {

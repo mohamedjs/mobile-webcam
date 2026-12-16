@@ -53,6 +53,8 @@ final class WebcamoStreamSource: NSObject, CMIOExtensionStreamSource {
   private var fps: Int32 = 30
   private var clients = 0
   private var pump: FramePump?
+  /// Tests count frames here: a real stream only takes them inside the extension process.
+  var deliver: ((CMSampleBuffer) -> Void)?
 
   init(localizedName: String) {
     let durations = Self.rates.map { CMTime(value: 1, timescale: $0) }
@@ -126,7 +128,9 @@ final class WebcamoStreamSource: NSObject, CMIOExtensionStreamSource {
     let size = Self.sizes[index]
     os_log("stream %{public}dx%{public}d at %{public}d", log: extLog, type: .info, size.width, size.height, fps)
     let stream = self.stream!
+    let deliver = self.deliver
     pump = FramePump(mode: CameraMode(width: size.width, height: size.height, fps: fps)) { sample in
+      if let deliver { return deliver(sample) }
       let time = CMSampleBufferGetPresentationTimeStamp(sample)
       stream.send(
         sample, discontinuity: [],
