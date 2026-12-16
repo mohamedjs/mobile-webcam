@@ -36,6 +36,8 @@ desktop/scripts/mac-sign-and-notarize.sh
 
 It builds the server, the extension (`macos/build.sh`), ffmpeg and the DMG, signs, notarizes, and checks with `codesign` and `spctl`. If you got a profile for the extension, also set `WEBCAMO_MAC_EXTENSION_PROFILE` to its path first.
 
+If macOS answers "Missing entitlement" or "invalid signature" although everything is signed, look at App Groups first: Apple's sample gives the group (`<team>.com.webcamo.desktop`) to the app as well, here only the extension has it.
+
 The version in `desktop/package.json` must grow with every release: macOS keeps the old extension when the number is the same.
 
 ### 3. On the Mac

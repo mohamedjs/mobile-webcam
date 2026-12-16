@@ -16,6 +16,14 @@
 ; starts its daemon again when only that one is ended.
 !macro customCheckAppRunning
   ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    ; A running app may be in a call: ask first, except in a silent install.
+    nsExec::Exec `"$CmdPath" /C tasklist /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /NH | "$SYSDIR\findstr.exe" /I /C:"${APP_EXECUTABLE_FILENAME}"`
+    Pop $0
+    ${If} $0 == 0
+    ${AndIfNot} ${Silent}
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" IDOK +2
+      Quit
+    ${EndIf}
     DetailPrint "$(appClosing)"
     nsExec::Exec 'taskkill /F /T /IM "${APP_EXECUTABLE_FILENAME}"'
     Pop $0
