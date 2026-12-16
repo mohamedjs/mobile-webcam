@@ -3,7 +3,7 @@
 // The fake phone speaks the real wire protocol (/health, /capabilities,
 // /settings, /stream.mp4) and streams real fragmented MP4 made by ffmpeg, so the
 // desktop's proxy, ffmpeg supervision and restart logic all run for real. Only
-// the output goes to a null sink instead of /dev/video9.
+// the output goes to the frame feed (Windows, macOS) instead of /dev/video9.
 import { test as nodeTest, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -15,13 +15,16 @@ import { spawnSync } from 'node:child_process';
 // Needs a real ffmpeg (with libx264) for the fake phone's stream. Skip, don't
 // hang, on machines without it.
 const HAS_FFMPEG = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout?.includes('libx264') ?? false;
-const test = (name: string, fn: () => Promise<void> | void) =>
-  nodeTest(name, { skip: HAS_FFMPEG ? false : 'ffmpeg with libx264 not installed' }, fn);
+type Fn = () => Promise<void> | void;
+const test = (name: string, a: Fn | { skip: boolean }, b?: Fn) =>
+  nodeTest(name, { skip: !HAS_FFMPEG ? 'ffmpeg with libx264 not installed' : typeof a !== 'function' && a.skip }, b ?? (a as Fn));
 import { EventBus } from '../../dist/kernel/events/EventBus.js';
 import { createLogger } from '../../dist/kernel/logging/logger.js';
 import { DEFAULT_CONFIG } from '../../dist/modules/config/index.js';
 import { DeviceControlModule } from '../../dist/modules/device-control/index.js';
 import { PipelineModule } from '../../dist/modules/pipeline/index.js';
+import { FrameFeed } from '../../dist/modules/video-device/index.js';
+import { feedDump, runFeedDump } from '../helpers/feedDump.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -175,7 +178,10 @@ const video = {
   async forceFormat(width: number, height: number) { return { width, height }; },
   async actualFormat() { return null; },
   async release() {},
+  // Windows and macOS output: the real feed, read below by the camera's reader.
+  feed: new FrameFeed({ log }),
 };
+if (HAS_FFMPEG) await video.feed.start(0);
 const pipeline = new PipelineModule({
   log, bus, config: config as never, tunnel: tunnel as never, control,
   video: video as never, outputPlatform: 'win32',
@@ -187,6 +193,7 @@ bus.on('pipeline.error', (e) => errors.push(`${e.code}: ${e.message}`));
 after(async () => {
   if (!HAS_FFMPEG) return;
   await pipeline.shutdown();
+  await video.feed.stop();
   await phone.close();
 });
 
@@ -261,6 +268,38 @@ test('a look change restarts only the desktop side', async () => {
   await pipeline.restartOutput();
   assert.deepEqual(states, ['RECONFIGURING', 'READY', 'STREAMING']);
   assert.equal(phone.streaming && before, true);
+  await framesFlowing();
+});
+
+test('the camera reader gets live frames through a size change', { skip: !feedDump }, async () => {
+  const before = { width: control.settings!.resolution.width, height: control.settings!.resolution.height };
+  const reading = runFeedDump(video.feed.port, 640, 360, 30, 12);
+  await sleep(2000);
+  const next = before.width === 320 ? { width: 640, height: 480 } : { width: 320, height: 240 };
+  await pipeline.applySettings({ resolution: next, fps: 30 });
+  const frames = (await reading).filter((f) => f.result === 1);
+  const sizes = [...new Set(frames.filter((f) => !f.standby).map((f) => `${f.width}x${f.height}`))];
+  assert.deepEqual(sizes, [`${before.width}x${before.height}`, `${next.width}x${next.height}`]);
+  // The last two seconds are the new size at its full rate.
+  const tail = frames.filter((f) => f.ms > 10_000);
+  assert.ok(tail.length > 50 && tail.every((f) => f.width === next.width), `${tail.length} frames in the last 2 s`);
+  // 4:3 inside 16:9: black bar at the corner, test picture in the middle.
+  assert.equal(tail.at(-1)!.topLeft, 16);
+});
+
+test('the call format is reported as the output size', { skip: !feedDump }, async () => {
+  const reading = runFeedDump(video.feed.port, 1280, 720, 30, 1.5);
+  await waitFor('the consumer', () => pipeline.outputSize?.width === 1280);
+  await reading;
+  await waitFor('no consumer', () => pipeline.outputSize?.width !== 1280);
+});
+
+test('after Stop the camera shows the standby card, not the last picture', { skip: !feedDump }, async () => {
+  await pipeline.stop();
+  const frames = await runFeedDump(video.feed.port, 1280, 720, 30, 1);
+  assert.equal(frames.find((f) => f.result === 1)?.standby, 1);
+  assert.equal(frames.at(-1)!.topLeft, 16); // bars around a 4:3 card
+  await pipeline.start();
   await framesFlowing();
 });
 

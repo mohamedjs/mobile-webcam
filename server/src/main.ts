@@ -5,6 +5,7 @@ import { createLogger } from './kernel/logging/logger.js';
 import { ConfigModule } from './modules/config/index.js';
 import { EventBus } from './kernel/events/EventBus.js';
 import { buildApp } from './composition-root.js';
+import { findVcamCtl } from './modules/video-device/infrastructure/WindowsCamera.js';
 import { NativeWindowLauncher } from './modules/window/infrastructure/NativeWindowLauncher.js';
 
 const run = promisify(execFile);
@@ -82,7 +83,17 @@ async function runDoctor(controlPort: number): Promise<void> {
   } else if (process.platform === 'darwin') {
     info('macOS virtual camera: OBS Virtual Camera or WebcamoExtension supported');
   } else if (process.platform === 'win32') {
-    info('Windows virtual camera: OBS Virtual Camera or DirectShow supported');
+    const ctl = findVcamCtl();
+    if (!ctl) {
+      bad('Webcamo camera driver not found', 'Install Webcamo again');
+    } else {
+      try {
+        await run(ctl, ['--check'], { timeout: 10_000 });
+        ok('Webcamo camera driver installed');
+      } catch (e) {
+        bad('Webcamo camera driver cannot start', String((e as { stderr?: string }).stderr || e).trim());
+      }
+    }
   }
 
   // 5. Desktop window browser
@@ -189,12 +200,21 @@ Options:
 
   // Reverse of startup order.
   app.shutdown.register('api', () => app.api.stop());
+  app.shutdown.register('video', () => app.video.shutdown());
   app.shutdown.register('licensing', () => app.licensing.stop());
   app.shutdown.register('telemetry', () => app.telemetry.stop());
   app.shutdown.register('discovery', () => app.discovery.stop());
   app.shutdown.register('pipeline', () => app.pipeline.shutdown());
   app.shutdown.register('tunnel', () => app.tunnel.close('shutdown'));
   app.shutdown.install();
+  // Windows has no SIGTERM, so the desktop shell closes our stdin instead. It
+  // also closes when the shell crashes; without this ffmpeg and the tunnels
+  // would stay behind.
+  if (process.env.WEBCAMO_EXIT_ON_STDIN_CLOSE === '1') {
+    process.stdin.on('end', () => void app.shutdown.shutdown('stdin closed').then(() => process.exit(0)));
+    process.stdin.on('error', () => {});
+    process.stdin.resume();
+  }
 
   log.info(`control UI: ${controlUrl}`);
 

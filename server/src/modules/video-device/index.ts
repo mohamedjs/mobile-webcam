@@ -4,10 +4,15 @@ import { access, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { DEFAULT_FEED_PORT } from '@mobile-webcam/shared';
 import type { EventBus } from '../../kernel/events/EventBus.js';
 import type { Logger } from '../../kernel/logging/logger.js';
 import { AppError } from '../../kernel/errors/AppError.js';
 import { videoDevicePath, type AppConfig } from '../config/index.js';
+import { FrameFeed } from './infrastructure/FrameFeed.js';
+import { WindowsCamera } from './infrastructure/WindowsCamera.js';
+
+export { FrameFeed };
 
 const run = promisify(execFile);
 
@@ -28,11 +33,23 @@ export class VideoDeviceModule {
   readonly #bus: EventBus;
   readonly #config: AppConfig;
   readonly #helper = process.platform === 'linux' ? findHelper() : null;
+  /** Windows and macOS: where the frames go. Linux writes to /dev/videoN. */
+  readonly feed: FrameFeed | null;
+  readonly #camera: WindowsCamera | null;
 
   constructor(deps: { log: Logger; bus: EventBus; config: AppConfig }) {
     this.#log = deps.log.child({ module: 'video-device' });
     this.#bus = deps.bus;
     this.#config = deps.config;
+    this.feed = process.platform === 'linux' ? null : new FrameFeed({ log: this.#log });
+    this.#camera = process.platform === 'win32'
+      ? new WindowsCamera({
+        log: this.#log,
+        onFailure: (message) => this.#bus.emit({
+          type: 'pipeline.error', code: 'video_device_unavailable', message, fatal: false,
+        }),
+      })
+      : null;
     if (process.platform === 'linux' && !this.#helper) {
       this.#log.warn('webcamo-v4l2 helper not found; the virtual camera may need a module reload after a restart');
     }
@@ -43,7 +60,7 @@ export class VideoDeviceModule {
   }
 
   async exists(): Promise<boolean> {
-    if (process.platform !== 'linux') return true;
+    if (process.platform !== 'linux') return this.#camera?.ready ?? true;
     try {
       await access(this.path);
       return true;
@@ -72,7 +89,17 @@ export class VideoDeviceModule {
    * service that silently sudo's is worse than one that tells you to run setup.
    */
   async ensure(): Promise<void> {
-    if (process.platform !== 'linux') {
+    if (this.feed) {
+      try {
+        await this.feed.start(Number(process.env.WEBCAMO_FEED_PORT) || DEFAULT_FEED_PORT);
+      } catch (cause) {
+        throw new AppError({
+          code: 'video_device_unavailable',
+          message: `Port ${DEFAULT_FEED_PORT} is used by another program, so the camera gets no picture.`,
+          cause,
+        });
+      }
+      this.#camera?.start();
       this.#bus.emit({ type: 'video.device.ready', path: this.path, label: 'Webcamo Virtual Camera' });
       this.#log.info({ path: this.path, label: 'Webcamo Virtual Camera' }, 'video device ready (virtual)');
       return;
@@ -137,6 +164,12 @@ export class VideoDeviceModule {
       this.#log.warn({ err: e }, 'could not prepare the virtual camera');
       return this.actualFormat();
     }
+  }
+
+  /** App exit: the camera disappears from other programs. */
+  async shutdown(): Promise<void> {
+    await this.#camera?.stop();
+    await this.feed?.stop();
   }
 
   /** Make the device usable again after a producer has exited. */

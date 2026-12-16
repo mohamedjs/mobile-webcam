@@ -45,7 +45,8 @@ export class PlaceholderFeed {
       this.#proc = null;
       this.#log.info('placeholder stopped');
     }
-    // Clean up any orphaned placeholder ffmpeg from a previously killed server instance
-    await run('pkill', ['-9', '-f', 'ffmpeg.*smptebars']).catch(() => {});
+    // Clean up any orphaned placeholder ffmpeg from a previously killed server
+    // instance. Linux only: the other systems have no placeholder process.
+    if (process.platform === 'linux') await run('pkill', ['-9', '-f', 'ffmpeg.*smptebars']).catch(() => {});
   }
 }

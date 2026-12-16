@@ -36,7 +36,7 @@ export class FfmpegProcess {
    * to respawn, because only it can also restart the OUTPUT side (re-pin V4L2
    * caps). docs/04 §5.1.
    */
-  start(args: string[], onExit: (reason: string) => void): void {
+  start(args: string[], onExit: (reason: string) => void, onFrameData?: (chunk: Buffer) => void): void {
     if (this.#proc) return;
     this.#stats = { fps: 0, bitrateKbits: 0, droppedFrames: 0 };
     this.#lastStderr = [];
@@ -47,6 +47,7 @@ export class FfmpegProcess {
       args,
       log: this.#log,
       restart: { maxFailures: 0 },
+      ...(onFrameData ? { onStdoutData: onFrameData } : {}),
       onStderrLine: (line) => {
         this.#parseStats(line);
         this.#lastStderr.push(line);

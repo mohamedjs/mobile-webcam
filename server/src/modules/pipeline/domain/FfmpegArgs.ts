@@ -4,6 +4,8 @@ import type { DesktopLookSettings } from '@mobile-webcam/licensing';
 export interface FfmpegTargets {
   videoDevice: string;
   platform?: 'linux' | 'darwin' | 'win32';
+  /** Windows and macOS: raw NV12 on stdout, for the FrameFeed. */
+  rawOutput?: boolean;
 }
 
 export interface FfmpegBuildInput {
@@ -88,7 +90,7 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
     `pad=${out.width}:${out.height}:(ow-iw)/2:(oh-ih)/2:black`,
   );
   if (input.look) filters.push(...lookFilters(input.look));
-  filters.push(`format=${V4L2_PIXEL_FORMAT.ffmpeg}`);
+  filters.push(`format=${targets.rawOutput ? 'nv12' : V4L2_PIXEL_FORMAT.ffmpeg}`);
   // The format filter is required: V4L2 consumers reject the encoder's native
   // pixel format, and the failure shows as a black frame rather than an error.
   // It must agree with the pinned device caps or the image shears.
@@ -101,7 +103,10 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   args.push('-threads', '1');
 
   const platform = targets.platform ?? (process.platform as 'linux' | 'darwin' | 'win32');
-  if (platform === 'linux' || (!targets.platform && targets.videoDevice.startsWith('/dev/video'))) {
+  if (targets.rawOutput) {
+    // One write per chunk of a frame, at once; the daemon cuts them into frames.
+    args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1');
+  } else if (platform === 'linux' || (!targets.platform && targets.videoDevice.startsWith('/dev/video'))) {
     args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'v4l2', targets.videoDevice);
   } else {
     args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'null', '-');

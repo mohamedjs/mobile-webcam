@@ -13,6 +13,8 @@ const STATUS_URL = `${ORIGIN}/api/status`;
 const READY_TIMEOUT_MS = 15_000;
 const MAX_RESTARTS = 3;
 const STABLE_RUN_MS = 30_000; // a child that lived this long resets the restart budget
+// Windows has no SIGTERM: kill() there ends the daemon before it can clean up.
+const STOP_BY_STDIN = process.platform === 'win32';
 const SELFTEST = process.env.WEBCAMO_SELFTEST === '1';
 
 const BUNDLE = process.env.WEBCAMO_BUNDLE
@@ -59,12 +61,18 @@ function spawnServerAndWait() {
     log(`starting daemon: ${BUNDLE}`);
     const proc = spawn(process.execPath, [BUNDLE, 'run', '--no-window'], {
       cwd: dirname(BUNDLE),
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', WEBCAMO_VERSION: app.getVersion() },
+      env: {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: '1',
+        WEBCAMO_VERSION: app.getVersion(),
+        ...(STOP_BY_STDIN ? { WEBCAMO_EXIT_ON_STDIN_CLOSE: '1' } : {}),
+      },
       // Always piped: the daemon enables a pretty-print worker (needs node_modules) on a TTY.
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [STOP_BY_STDIN ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
     child = proc;
+    proc.stdin?.on('error', () => {});
     const startedAt = Date.now();
     let ready = false;
     let settled = false;
@@ -112,7 +120,8 @@ function stopChild() {
     const timer = setTimeout(() => { log('daemon did not stop in 3 s; killing'); proc.kill('SIGKILL'); }, 3000);
     proc.once('exit', () => { clearTimeout(timer); resolve(); });
     log(`stopping daemon pid ${proc.pid}`);
-    proc.kill('SIGTERM');
+    if (STOP_BY_STDIN) proc.stdin.end();
+    else proc.kill('SIGTERM');
   });
 }
 

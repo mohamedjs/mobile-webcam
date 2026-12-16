@@ -137,7 +137,14 @@ export class PipelineModule {
   /** Size and frame rate really arriving from the phone. */
   get measured(): MeasuredStream | null { return this.#streamProxy.measured; }
   /** Size of the virtual camera, which an open call can hold at its old size. */
-  get outputSize(): { width: number; height: number } | null { return this.#outputSize; }
+  get outputSize(): { width: number; height: number } | null {
+    const feed = this.#video.feed;
+    if (!feed) return this.#outputSize;
+    // Windows and macOS: the camera driver scales for the call, so the size the
+    // call uses is the one it negotiated, whatever we send.
+    const { width, height } = feed.consumer ?? {};
+    return width && height ? { width, height } : this.#outputSize;
+  }
   get platform(): 'ios' | 'android' { return this.#platform; }
 
   get profile(): StreamProfile {
@@ -220,13 +227,17 @@ export class PipelineModule {
   }
 
   async #startPlaceholder(): Promise<void> {
-    if (!(await this.#video.exists())) return;
+    if (!this.#video.feed && !(await this.#video.exists())) return;
     // The placeholder is the FIRST producer to open the node, and with
     // exclusive_caps=1 whatever it negotiates locks the device for the session.
     // Pin the size we actually intend to stream before it opens, otherwise a
     // 720p placeholder silently caps a 1080p stream. docs/06 §2.3.
     const s = this.#control.settings;
     const wanted = s?.resolution ?? this.#lastKnownResolution ?? { width: 1280, height: 720 };
+    if (this.#video.feed) {
+      this.#video.feed.standby(wanted);
+      return;
+    }
     await this.#video.forceFormat(wanted.width, wanted.height, s?.fps ?? 30);
     const actual = await this.#video.actualFormat();
     const size = actual ?? wanted;
@@ -282,6 +293,8 @@ export class PipelineModule {
       baseUrl = `http://127.0.0.1:${proxyPort}`;
     }
 
+    const feed = this.#video.feed;
+    feed?.begin({ ...outputSize, fps: settings.fps });
     const args = buildFfmpegArgs({
       profile: this.profile,
       baseUrl,
@@ -295,11 +308,16 @@ export class PipelineModule {
       targets: {
         videoDevice: this.#video.path,
         ...(this.#outputPlatform ? { platform: this.#outputPlatform } : {}),
+        rawOutput: Boolean(feed),
       },
     });
 
     this.#log.info({ profile: this.profile, generation, size: outputSize, fps: settings.fps }, 'starting ffmpeg');
-    this.#ffmpeg.start(args, (reason) => void this.#onFfmpegExit(generation, reason));
+    this.#ffmpeg.start(
+      args,
+      (reason) => void this.#onFfmpegExit(generation, reason),
+      feed ? (chunk) => { if (generation === this.#generation) feed.push(chunk); } : undefined,
+    );
     this.#sessionOpen = true;
     this.#transition('STREAMING');
     // Clear the failure streak once a run has stayed up for a while.
@@ -312,6 +330,8 @@ export class PipelineModule {
     this.#sessionOpen = false;
     this.#clearResumeWatch();
     await this.#stopFfmpeg();
+    // The reader repeats the last frame; after Stop that must not be a face.
+    if (this.#outputSize) this.#video.feed?.standby(this.#outputSize);
     if (this.#state === 'STREAMING') {
       this.#transition(this.#control.settings ? 'READY' : 'NO_DEVICE');
     }
@@ -577,7 +597,7 @@ export class PipelineModule {
       await sleep(150);
     }
 
-    const output = this.#outputSize;
+    const output = this.outputSize;
     const reason: AppliedResult['reason'] = !readable ? undefined
       : !measured ? 'no_stream'
         : !sizeOk(measured) ? 'size'

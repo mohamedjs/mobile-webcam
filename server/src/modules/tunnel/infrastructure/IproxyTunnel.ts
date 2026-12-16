@@ -55,6 +55,7 @@ export class IproxyTunnel {
   }
 
   async #killStale(localPort: number): Promise<void> {
+    if (process.platform === 'win32') return; // no pkill, and no orphans: see main.ts
     try {
       await run('pkill', ['-f', `iproxy ${localPort} `], { timeout: 3000 });
       this.#log.debug('killed a stale iproxy');
