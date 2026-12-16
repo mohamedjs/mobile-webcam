@@ -34,6 +34,9 @@ jobs:
       - name: Build ffmpeg
         if: steps.cache.outputs.cache-hit != 'true'
         run: packaging/tools/build-ffmpeg.sh ${{ matrix.target }}
+      - name: Fetch adb
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: packaging/tools/fetch-adb.sh ${{ matrix.target }}
       - run: tar -C desktop/tools -cf tools-${{ matrix.target }}.tar ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:

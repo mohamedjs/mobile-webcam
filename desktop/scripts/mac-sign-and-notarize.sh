@@ -27,8 +27,9 @@ npm run build
 echo "==> 2. Building universal WebcamoExtension.systemextension"
 macos/build.sh
 
-echo "==> 2b. Building the bundled ffmpeg"
+echo "==> 2b. The bundled ffmpeg and adb"
 packaging/tools/build-ffmpeg.sh mac
+packaging/tools/fetch-adb.sh mac
 
 echo "==> 3. Packaging Electron macOS DMG with embedded CMIO extension"
 cd "$ROOT/desktop"

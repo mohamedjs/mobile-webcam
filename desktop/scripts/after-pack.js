@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 /**
- * ffmpeg (and adb) go next to the server, so nothing else has to be installed.
+ * ffmpeg and adb go next to the server, so nothing else has to be installed.
  * Linux packages depend on the distribution's own. They come from
  * packaging/tools; WEBCAMO_REQUIRE_TOOLS=1 makes a missing one an error.
  */
@@ -15,11 +15,12 @@ function copyTools(context) {
   const resources = windows
     ? path.join(context.appOutDir, 'resources')
     : path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`, 'Contents', 'Resources');
-  if (!fs.existsSync(path.join(from, windows ? 'ffmpeg.exe' : 'ffmpeg'))) {
-    const msg = `[after-pack] ffmpeg not found in ${from}; see packaging/tools/build-ffmpeg.sh`;
+  const missing = ['ffmpeg', 'adb'].filter((t) => !fs.existsSync(path.join(from, windows ? `${t}.exe` : t)));
+  if (missing.length) {
+    const msg = `[after-pack] ${missing.join(' and ')} not found in ${from}; see packaging/tools`;
     if (process.env.WEBCAMO_REQUIRE_TOOLS === '1') throw new Error(msg);
     console.warn(`${msg}. The app will look for it on PATH.`);
-    return;
+    if (!fs.existsSync(from)) return;
   }
   fs.cpSync(from, path.join(resources, 'tools'), { recursive: true });
   console.log(`[after-pack] Bundled tools -> ${path.join(resources, 'tools')}`);

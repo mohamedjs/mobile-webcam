@@ -35,7 +35,7 @@ function readOsMachineId(): string | null {
       const out = execFileSync(
         'reg',
         ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'],
-        { encoding: 'utf8', timeout: 2000 },
+        { encoding: 'utf8', timeout: 2000, windowsHide: true },
       );
       const m = /MachineGuid\s+REG_SZ\s+(\S+)/i.exec(out);
       if (m?.[1]) return m[1].trim();

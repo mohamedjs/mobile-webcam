@@ -54,8 +54,8 @@ Any program on this computer can connect, as with the dashboard port and with th
 |---|---|---|---|
 | ffmpeg | ours, inside the app | ours, inside the app | package dependency |
 | iPhone over USB | our own client + Apple's service (free "Apple Devices" app, once) | our own client + built into macOS | `usbmuxd`, `iproxy` |
-| Android over USB | adb | adb | package dependency |
+| Android over USB | adb, inside the app | adb, inside the app | package dependency |
 
 - **ffmpeg**: built from the official source by `packaging/tools/build-ffmpeg.sh`, LGPL 2.1, decoders and filters we use only. Licence, source link and configure line ship next to it. `eq` is GPL-only, so the look uses `lutyuv`.
 - **iPhone on Windows**: Apple's USB driver and service may not be shipped by others. The dashboard shows the Store link when it is missing.
-- **adb**: Apache 2.0. Not bundled yet; until then Windows and macOS need it on PATH.
+- **adb**: Google's own build, version and checksum fixed in `packaging/tools/fetch-adb.sh`. Apache 2.0, with libusb under LGPL 2.1; the notices ship next to it. If a server from Android Studio already runs, we use it and leave it alone; our own ends with the app.

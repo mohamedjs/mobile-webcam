@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { adb, stopAdb } from './kernel/platform/adb.js';
 import { tool } from './kernel/platform/tools.js';
 import { promisify } from 'node:util';
 import http from 'node:http';
@@ -63,7 +64,7 @@ async function runDoctor(controlPort: number): Promise<void> {
 
   // 3. Android adb
   try {
-    await run(tool('adb'), ['version'], { timeout: 3000 });
+    await adb(['version'], 3000);
     ok('adb installed (Android USB tunnel)');
   } catch {
     info('adb not found (optional if only using iOS: apt install adb / brew install android-platform-tools)');
@@ -202,6 +203,7 @@ Options:
   // Reverse of startup order.
   app.shutdown.register('api', () => app.api.stop());
   app.shutdown.register('video', () => app.video.shutdown());
+  app.shutdown.register('adb', stopAdb);
   app.shutdown.register('licensing', () => app.licensing.stop());
   app.shutdown.register('telemetry', () => app.telemetry.stop());
   app.shutdown.register('discovery', () => app.discovery.stop());

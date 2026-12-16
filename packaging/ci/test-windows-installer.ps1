@@ -36,6 +36,9 @@ $ctl = "$dir\resources\vcam\webcamo-vcam-ctl.exe"
 & $ctl --check
 if ($LASTEXITCODE) { throw 'the driver does not answer' }
 
+# adb's server looks for phones when it starts, so this one is plugged in first.
+$android = Start-Process node -ArgumentList 'packaging/ci/fake-android.mjs' -PassThru -NoNewWindow
+
 # The app itself, as a user starts it: daemon, feed and camera come up together.
 $app = Start-Process "$dir\Webcamo.exe" -PassThru
 $ok = $false
@@ -73,14 +76,35 @@ Write-Host "ffmpeg: $ff"
 if ($ff -notlike "$dir*") { throw 'not the ffmpeg from the installer' }
 Write-Host 'PHONE TO CAMERA: PASS'
 
+# Unplug the iPhone: the Android phone takes over, through the bundled adb.
+Stop-Process -Id $phone.Id -Force
+$s = $null
+foreach ($i in 1..40) {
+  Start-Sleep 1
+  $s = Invoke-RestMethod http://127.0.0.1:47800/api/status -TimeoutSec 5
+  if ($s.state -eq 'STREAMING' -and $s.device.platform -eq 'android') { break }
+}
+Start-Sleep 3
+$out = & $ctl --probe 1280x720@30 60
+$last = ($out | Select-String '^frame').Line | Select-Object -Last 1
+Write-Host "$($s.device.name): $last"
+if ($s.device.platform -ne 'android' -or $last -notmatch ' u=1[789]\d v=[89]\d') {
+  Get-ChildItem $env:APPDATA -Recurse -Filter webcamo-daemon.log -ErrorAction SilentlyContinue | Get-Content -Tail 60
+  throw "the Android phone's picture did not reach the camera (state $($s.state))"
+}
+$adb = @((Get-Process adb).Path | Select-Object -Unique)
+Write-Host "adb: $adb"
+if ($adb.Count -ne 1 -or $adb[0] -notlike "$dir*") { throw 'not the adb from the installer' }
+Write-Host 'ANDROID TO CAMERA: PASS'
+
 # Upgrade while everything runs.
 Install | Out-Null
 Start-Sleep 3
-foreach ($n in 'Webcamo', 'webcamo-vcam-ctl', 'ffmpeg', 'iproxy') {
+foreach ($n in 'Webcamo', 'webcamo-vcam-ctl', 'ffmpeg', 'adb') {
   if (Get-Process $n -ErrorAction SilentlyContinue) { throw "$n is still running after the upgrade" }
 }
 
-Stop-Process -Id $phone.Id -Force
+Stop-Process -Id $android.Id -Force
 Start-Process (Get-Item "$dir\Uninstall*.exe").FullName -ArgumentList '/S' -Wait
 foreach ($i in 1..30) { if (-not (Test-Path $key)) { break }; Start-Sleep 1 }
 if (Test-Path $key) { throw 'the driver registration was left behind' }
