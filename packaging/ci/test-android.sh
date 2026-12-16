@@ -10,6 +10,8 @@ OUT="${RUNNER_TEMP:-/tmp}/webcamo-android"
 mkdir -p "$OUT"
 export XDG_CONFIG_HOME="$OUT/config" XDG_DATA_HOME="$OUT/data" WEBCAMO_OUTPUT=feed
 
+# A slow emulator's own launcher stops answering; its dialog would cover the app.
+adb shell settings put global hide_error_dialogs 1
 adb install -r "$APK"
 adb shell pm grant $PKG android.permission.CAMERA
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
