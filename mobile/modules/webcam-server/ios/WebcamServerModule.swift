@@ -262,6 +262,8 @@ extension WebcamServerModule: HTTPServerDelegate {
     return true
   }
 
+  func serverNeedsKeyFrame(_ server: HTTPServer) { capture.requestKeyFrame() }
+
   func serverDidChangeClients(_ server: HTTPServer, count: Int) {
     sendEvent("onTelemetry", Telemetry.shared.snapshot())
   }
@@ -270,8 +272,12 @@ extension WebcamServerModule: HTTPServerDelegate {
 // MARK: - CaptureSessionControllerDelegate
 
 extension WebcamServerModule: CaptureSessionControllerDelegate {
-  func capture(_ c: CaptureSessionController, didProduceSegment data: Data, isInit: Bool) {
-    server.broadcast(data, isInit: isInit)
+  func capture(_ c: CaptureSessionController, didProduceSegment data: Data, isInit: Bool, isKey: Bool) {
+    // A client can connect between reading "no header yet" and joining the list;
+    // repeating the header before each keyframe closes that gap. Clients that
+    // already have it ignore it.
+    if isKey, let header = c.initializationSegment { server.broadcast(header, isInit: true) }
+    server.broadcast(data, isInit: isInit, isKey: isKey)
   }
 
   func capture(_ c: CaptureSessionController, didProduceJPEG data: Data) {

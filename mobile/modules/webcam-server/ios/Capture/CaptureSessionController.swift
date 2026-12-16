@@ -2,7 +2,7 @@ import AVFoundation
 import UIKit
 
 protocol CaptureSessionControllerDelegate: AnyObject {
-  func capture(_ c: CaptureSessionController, didProduceSegment data: Data, isInit: Bool)
+  func capture(_ c: CaptureSessionController, didProduceSegment data: Data, isInit: Bool, isKey: Bool)
   func capture(_ c: CaptureSessionController, didProduceJPEG data: Data)
   func capture(_ c: CaptureSessionController, didFail error: Error)
 }
@@ -10,8 +10,8 @@ protocol CaptureSessionControllerDelegate: AnyObject {
 /// Owns AVCaptureSession outright.
 ///
 /// react-native-vision-camera is deliberately not used: this needs
-/// session-level control (Cinematic on the device input, specific lenses, an
-/// AVAssetWriter bolted to the outputs), and two AVCaptureSessions contending
+/// session-level control (specific lenses, formats, our own encoder on the
+/// outputs), and two AVCaptureSessions contending
 /// for one camera fail at runtime. Frames never enter JavaScript. docs/01 §4.
 final class CaptureSessionController: NSObject {
   weak var delegate: CaptureSessionControllerDelegate?
@@ -95,21 +95,22 @@ final class CaptureSessionController: NSObject {
   /// Called with (reason, recovered). Wired to a JS event by the module.
   var onInterruption: ((String, Bool) -> Void)?
 
-  /// Called right before the asset writer is rebuilt on its own (recovery),
+  /// Called right before the encoder is rebuilt on its own (recovery),
   /// so the server can drop clients that hold the old init segment.
   var onWillRestart: (() -> Void)?
 
-  /// Rebuild the asset writer after it failed, keeping the session running.
+  /// Rebuild the encoder after it failed, keeping the session running. The short
+  /// wait stops a permanently broken encoder from being rebuilt on every frame.
   func recoverWriter(after error: Error) {
-    configQueue.async { [weak self] in
+    configQueue.asyncAfter(deadline: .now() + 0.3) { [weak self] in
       guard let self, self.running, self.activeProfile == "fmp4" else { return }
       self.onWillRestart?()
       do {
         try self.startWriterLocked()
-        Log.info("asset writer rebuilt")
+        Log.info("encoder rebuilt")
         self.onInterruption?("encoder restarted", true)
       } catch {
-        Log.error("could not rebuild the asset writer: \(error.localizedDescription)")
+        Log.error("could not rebuild the encoder: \(error.localizedDescription)")
         self.delegate?.capture(self, didFail: error)
       }
     }
@@ -154,7 +155,7 @@ final class CaptureSessionController: NSObject {
   /// session underneath us (thermal pressure, backgrounding, another app taking
   /// the camera). /health reported "capturing" while the camera was dead.
   ///
-  /// For fMP4 the writer must be healthy too: a failed AVAssetWriter produces
+  /// For fMP4 the writer must be healthy too: a failed encoder produces
   /// nothing while the session keeps running.
   var isRunning: Bool {
     configQueue.sync {
@@ -360,8 +361,7 @@ final class CaptureSessionController: NSObject {
       width: settings.resolution.width,
       height: settings.resolution.height,
       fps: settings.fps,
-      bitrate: settings.bitrate,
-      transform: .identity)
+      bitrate: settings.bitrate)
   }
 
   // MARK: - Live updates
@@ -399,6 +399,8 @@ final class CaptureSessionController: NSObject {
   }
 
   var initializationSegment: Data? { writer.initializationSegment }
+
+  func requestKeyFrame() { writer.requestKeyFrame() }
 
   enum CaptureError: LocalizedError {
     case noCamera, cannotAddInput, cannotAddOutput

@@ -81,9 +81,10 @@ extension CaptureSessionController: FragmentedMP4WriterDelegate {
   func writer(
     _ writer: FragmentedMP4Writer,
     didProduce data: Data,
-    isInitializationSegment: Bool
+    isInit: Bool,
+    isKey: Bool
   ) {
-    delegate?.capture(self, didProduceSegment: data, isInit: isInitializationSegment)
+    delegate?.capture(self, didProduceSegment: data, isInit: isInit, isKey: isKey)
   }
 
   func writer(_ writer: FragmentedMP4Writer, didFailWith error: Error) {

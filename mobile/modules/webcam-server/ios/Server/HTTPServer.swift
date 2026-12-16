@@ -4,6 +4,8 @@ import Network
 protocol HTTPServerDelegate: AnyObject {
   func server(_ server: HTTPServer, handle request: HTTPRequest) -> HTTPResponse
   func server(_ server: HTTPServer, openStream profile: String, connection: StreamConnection) -> Bool
+  /// A client has to wait for a frame it can start decoding from.
+  func serverNeedsKeyFrame(_ server: HTTPServer)
   func serverDidChangeClients(_ server: HTTPServer, count: Int)
 }
 
@@ -120,9 +122,9 @@ final class HTTPServer {
   }
 
   /// Fan a media segment out to every attached client.
-  func broadcast(_ data: Data, isInit: Bool = false) {
+  func broadcast(_ data: Data, isInit: Bool = false, isKey: Bool = false) {
     let current = stateQueue.sync { Array(streams.values) }
-    for stream in current { stream.send(data, isInit: isInit) }
+    for stream in current { stream.send(data, isInit: isInit, isKey: isKey) }
   }
 
   func broadcastMJPEG(_ jpeg: Data) {
@@ -191,6 +193,10 @@ final class HTTPServer {
       }
 
       let stream = StreamConnection(id: id, profile: profile, connection: connection)
+      stream.onNeedsKeyFrame = { [weak self] in
+        guard let self else { return }
+        self.delegate?.serverNeedsKeyFrame(self)
+      }
       stream.onClose = { [weak self] closedId, reason in
         guard let self else { return }
         self.stateQueue.sync { _ = self.streams.removeValue(forKey: closedId) }
