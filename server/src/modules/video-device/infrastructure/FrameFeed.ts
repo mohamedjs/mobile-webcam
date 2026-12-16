@@ -1,5 +1,6 @@
 import net from 'node:net';
 import type { Logger } from '../../../kernel/logging/logger.js';
+import { previewFrame } from '../domain/previewFrame.js';
 import { standbyFrame } from '../domain/standbyFrame.js';
 
 const HELLO = 0x31464357; // "WCF1"
@@ -40,6 +41,7 @@ export class FrameFeed {
   #server: net.Server | null = null;
   #port = 0;
   readonly #clients = new Set<Client>();
+  readonly #previews = new Set<() => void>();
 
   #format: FrameFormat = { width: 1280, height: 720, fps: 30 };
   #current: Frame | null = null;
@@ -86,6 +88,17 @@ export class FrameFeed {
     const server = this.#server;
     this.#server = null;
     if (server) await new Promise<void>((r) => server.close(() => r()));
+  }
+
+  /** Calls back after every new frame; `previewFrame` then gives a small copy. */
+  onFrame(listener: () => void): () => void {
+    this.#previews.add(listener);
+    return () => this.#previews.delete(listener);
+  }
+
+  previewFrame(): Buffer {
+    const { header, data } = this.#current!;
+    return previewFrame(data, header.readUInt32LE(8), header.readUInt32LE(12), header.readUInt32LE(20) === 1);
   }
 
   /** A new ffmpeg run starts: frames of this size follow. */
@@ -149,6 +162,7 @@ export class FrameFeed {
     this.#current = frame;
     if (old) this.#release(old);
     for (const c of this.#clients) this.#offer(c, frame);
+    for (const listener of this.#previews) listener();
   }
 
   #offer(client: Client, frame: Frame): void {

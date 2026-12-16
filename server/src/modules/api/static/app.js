@@ -406,6 +406,38 @@ $('btn-deactivate').onclick = async () => {
   } catch (e) { toast(e.message, 'error'); }
 };
 
+// Windows and macOS: the frames come from the app itself. Opening the camera here
+// would keep the call out (Windows gives it to one program at a time).
+function feedStream() {
+  return new Promise((resolve) => {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const ws = new WebSocket(`ws://${location.host}/api/preview`);
+    ws.binaryType = 'arraybuffer';
+    let stream = null;
+    ws.onmessage = ({ data }) => {
+      const [width, height] = new Uint32Array(data, 0, 2);
+      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+      const frame = new VideoFrame(new Uint8Array(data, 16), {
+        format: 'NV12', codedWidth: width, codedHeight: height, timestamp: performance.now() * 1000,
+        colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false },
+      });
+      ctx.drawImage(frame, 0, 0);
+      frame.close();
+      if (stream) return;
+      stream = canvas.captureStream();
+      const track = stream.getVideoTracks()[0];
+      const stop = track.stop.bind(track);
+      track.stop = () => { ws.close(); stop(); };
+      resolve(stream);
+    };
+    ws.onclose = () => {
+      stream?.getVideoTracks()[0].onended?.();
+      resolve(null);
+    };
+  });
+}
+
 // ── Preview: reads the virtual camera, so it shows what a call gets ──────
 const preview = {
   stream: null,
@@ -430,11 +462,12 @@ const preview = {
     if (this.stream || this.opening || !this.wanted() || status?.state !== 'STREAMING' || !license?.unlocked) return;
     this.opening = true;
     try {
-      const device = await this.find();
-      this.missing = !device;
-      if (!device) return;
+      const { feed } = status.video;
+      const device = feed ? null : await this.find();
+      this.missing = !feed && !device;
+      if (this.missing) return;
       const size = telemetry?.output ?? settings?.resolution;
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const stream = feed ? await feedStream() : await navigator.mediaDevices.getUserMedia({
         video: { deviceId: { exact: device.deviceId }, width: { ideal: size?.width }, height: { ideal: size?.height }, frameRate: { ideal: settings?.fps } },
       }).catch(() => null);
       // A change of format may have started while the camera was opening.
