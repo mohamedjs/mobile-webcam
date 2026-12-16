@@ -207,8 +207,13 @@ test('the look reaches the ffmpeg output', () => {
   ] as const) assert.notEqual(vf(look), neutral, JSON.stringify(look));
   assert.match(vf({ studioLight: true, vignette: 40 }), /vignette=/);
   // Warm adds red (V up) and removes blue (U down); teal is the opposite.
-  assert.match(vf({ lut: 'warm' }), /lutyuv=u=clip\(val-\d+.*:v=clip\(val\+\d+/);
-  assert.match(vf({ lut: 'teal' }), /lutyuv=u=clip\(val\+\d+.*:v=clip\(val-\d+/);
+  // What a colourless pixel (128) turns into:
+  const grey = (lut: 'warm' | 'teal', plane: 'u' | 'v') => {
+    const m = new RegExp(`[=:]${plane}=clip\\(val\\*([\\d.]+)([+-][\\d.]+)`).exec(vf({ lut }));
+    return 128 * Number(m?.[1]) + Number(m?.[2]);
+  };
+  assert.ok(grey('warm', 'u') < 126 && grey('warm', 'v') > 130);
+  assert.ok(grey('teal', 'u') > 130 && grey('teal', 'v') < 126);
   // 45 ms per 1080p frame: never again in a 60 fps path.
   for (const lut of ['kodak', 'teal', 'warm'] as const) assert.ok(!vf({ lut }).includes('colorbalance'));
 });
