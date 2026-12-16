@@ -6,17 +6,19 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
-import android.os.SystemClock
 
-class Telemetry(private val context: Context? = null) {
+class Telemetry {
   companion object {
     val shared = Telemetry()
   }
 
+  /** Set when the module starts. Without it battery and heat are unknown. */
+  @Volatile var context: Context? = null
+
   private val lock = Any()
   private var frames = 0
   private var bytes = 0L
-  private var windowStart = SystemClock.elapsedRealtime()
+  private var windowStart = now()
 
   var fps: Double = 0.0
     private set
@@ -57,12 +59,14 @@ class Telemetry(private val context: Context? = null) {
       droppedSegments = 0
       fps = 0.0
       bitrate = 0.0
-      windowStart = SystemClock.elapsedRealtime()
+      windowStart = now()
     }
   }
 
+  private fun now() = System.nanoTime() / 1_000_000
+
   private fun rollWindowLocked() {
-    val now = SystemClock.elapsedRealtime()
+    val now = now()
     val elapsedMs = now - windowStart
     if (elapsedMs >= 1000) {
       val elapsedSec = elapsedMs / 1000.0
@@ -76,6 +80,7 @@ class Telemetry(private val context: Context? = null) {
 
   val thermalState: String
     get() {
+      val context = context
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && context != null) {
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         when (powerManager?.currentThermalStatus) {
@@ -93,6 +98,7 @@ class Telemetry(private val context: Context? = null) {
 
   val battery: Double
     get() {
+      val context = context
       if (context != null) {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         if (intent != null) {

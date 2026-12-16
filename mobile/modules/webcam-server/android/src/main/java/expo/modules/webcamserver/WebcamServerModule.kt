@@ -43,6 +43,7 @@ class WebcamServerModule : Module(), HTTPServerDelegate, CaptureSessionControlle
 
     OnCreate {
       val ctx = context
+      Telemetry.shared.context = ctx?.applicationContext
       val s = SettingsStore(ctx)
       val c = CaptureSessionController(ctx)
       store = s
@@ -221,6 +222,7 @@ class WebcamServerModule : Module(), HTTPServerDelegate, CaptureSessionControlle
     val c = capture ?: return false
     if (!c.isRunning) return false
 
+    connection.onNeedsKeyFrame = { c.requestKeyFrame() }
     connection.sendHeader(
       contentType = if (profile == "mjpeg") {
         "multipart/x-mixed-replace; boundary=${expo.modules.webcamserver.encoding.MJPEGEncoder.BOUNDARY}"
@@ -243,8 +245,8 @@ class WebcamServerModule : Module(), HTTPServerDelegate, CaptureSessionControlle
     sendEvent("onTelemetry", Telemetry.shared.snapshot())
   }
 
-  override fun onSegmentProduced(controller: CaptureSessionController, data: ByteArray, isInit: Boolean) {
-    server.broadcast(data, isInit = isInit)
+  override fun onSegmentProduced(controller: CaptureSessionController, data: ByteArray, isInit: Boolean, isKey: Boolean) {
+    server.broadcast(data, isInit = isInit, isKey = isKey)
   }
 
   override fun onJpegProduced(controller: CaptureSessionController, data: ByteArray) {

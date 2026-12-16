@@ -80,10 +80,10 @@ class HTTPServer {
     for ((_, stream) in streams) stream.close(reason)
   }
 
-  fun broadcast(data: ByteArray, isInit: Boolean = false) {
+  fun broadcast(data: ByteArray, isInit: Boolean = false, isKey: Boolean = false) {
     for ((_, stream) in streams) {
       if (stream.profile != "mjpeg") {
-        stream.send(data, isInit)
+        stream.send(data, isInit, isKey)
       }
     }
   }
@@ -156,7 +156,11 @@ class HTTPServer {
         Log.info("client $closedId closed: $reason")
       }
 
+      // Registered first: an init segment made while opening must not be missed.
+      // Nothing is sent before the header.
+      streams[id] = stream
       if (!d.openStream(this, profile, stream)) {
+        streams.remove(id)
         val err = HTTPResponse.error("capture_failed", "Camera is not running", 409)
         socket.getOutputStream().write(err.serialize())
         socket.getOutputStream().flush()
@@ -164,7 +168,6 @@ class HTTPServer {
         return
       }
 
-      streams[id] = stream
       val count = clientCount
       Telemetry.shared.setClientsCount(count)
       d.serverDidChangeClients(this, count)

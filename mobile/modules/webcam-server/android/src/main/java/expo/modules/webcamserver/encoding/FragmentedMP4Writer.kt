@@ -2,6 +2,7 @@ package expo.modules.webcamserver.encoding
 
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.os.Bundle
 import android.view.Surface
 import expo.modules.webcamserver.support.Log
 import expo.modules.webcamserver.support.Telemetry
@@ -9,7 +10,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 
 interface FragmentedMP4WriterDelegate {
-  fun onSegmentProduced(writer: FragmentedMP4Writer, data: ByteArray, isInitializationSegment: Boolean)
+  fun onSegmentProduced(writer: FragmentedMP4Writer, data: ByteArray, isInitializationSegment: Boolean, isKey: Boolean)
   fun onWriterFailed(writer: FragmentedMP4Writer, error: Exception)
 }
 
@@ -63,13 +64,15 @@ class FragmentedMP4Writer {
     width: Int,
     height: Int,
     fps: Int,
-    bitrate: Int
+    bitrate: Int,
+    /** The camera may deliver more than `fps`; let the encoder skip the rest. */
+    limitFps: Boolean = false
   ): Surface {
     stop()
     var codec: MediaCodec? = null
     var surface: Surface? = null
     try {
-      val format = EncoderSettings.videoFormat(width, height, fps, bitrate)
+      val format = EncoderSettings.videoFormat(width, height, fps, bitrate, limitFps)
       val c = MediaCodec.createEncoderByType(EncoderSettings.MIME_VIDEO)
       codec = c
       c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -121,6 +124,19 @@ class FragmentedMP4Writer {
     try { es.codec.stop() } catch (_: Exception) {}
     try { es.codec.release() } catch (_: Exception) {}
     try { es.surface.release() } catch (_: Exception) {}
+  }
+
+  /** Ask for a frame a client can start decoding from. */
+  fun requestKeyFrame() {
+    synchronized(lock) {
+      val es = session ?: return
+      if (!es.active) return
+      try {
+        es.codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+      } catch (e: Exception) {
+        Log.debug("keyframe request refused: ${e.message}") // the next one comes within a second
+      }
+    }
   }
 
   // MARK: - Drain loop
@@ -214,7 +230,7 @@ class FragmentedMP4Writer {
     val initSeg = Mp4BoxBuilder.buildInitSegment(es.width, es.height, sps, pps)
     es.initSent = true
     initializationSegment = initSeg
-    delegate?.onSegmentProduced(this, initSeg, isInitializationSegment = true)
+    delegate?.onSegmentProduced(this, initSeg, isInitializationSegment = true, isKey = false)
   }
 
   // MARK: - Samples
@@ -285,7 +301,7 @@ class FragmentedMP4Writer {
       data = avcc
     )
     Telemetry.shared.recordFrame(segment.size)
-    delegate?.onSegmentProduced(this, segment, isInitializationSegment = false)
+    delegate?.onSegmentProduced(this, segment, isInitializationSegment = false, isKey = isKey)
   }
 
   companion object {
