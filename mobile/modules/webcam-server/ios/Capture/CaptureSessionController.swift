@@ -276,11 +276,7 @@ final class CaptureSessionController: NSObject {
       } else if connection.isVideoOrientationSupported {
         connection.videoOrientation = .landscapeRight
       }
-      if connection.isVideoStabilizationSupported {
-        connection.preferredVideoStabilizationMode =
-          settings.stabilization == "off" ? .off
-          : settings.stabilization == "cinematic" ? .cinematic : .standard
-      }
+      applyStabilizationLocked(connection)
     }
 
     // Tier 2 blur needs depth alongside video, time-aligned.
@@ -348,6 +344,17 @@ final class CaptureSessionController: NSObject {
     }
   }
 
+  private func applyStabilizationLocked(_ connection: AVCaptureConnection) {
+    guard connection.isVideoStabilizationSupported else { return }
+    let mode: AVCaptureVideoStabilizationMode =
+      settings.stabilization == "off" ? .off
+      : settings.stabilization == "cinematic" ? .cinematic : .standard
+    // Setting it again, even to the same value, can glitch the picture.
+    if connection.preferredVideoStabilizationMode != mode {
+      connection.preferredVideoStabilizationMode = mode
+    }
+  }
+
   private func startWriterLocked() throws {
     try writer.start(
       width: settings.resolution.width,
@@ -366,9 +373,9 @@ final class CaptureSessionController: NSObject {
       settings = next
       guard let device = deviceInput?.device else { return }
       try? applyDeviceSettingsLocked(device: device)
-      if let connection = videoOutput?.connection(with: .video),
-         connection.isVideoMirroringSupported {
-        connection.isVideoMirrored = next.mirror
+      if let connection = videoOutput?.connection(with: .video) {
+        if connection.isVideoMirroringSupported { connection.isVideoMirrored = next.mirror }
+        applyStabilizationLocked(connection)
       }
     }
   }

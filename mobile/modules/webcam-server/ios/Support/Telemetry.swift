@@ -39,9 +39,18 @@ final class Telemetry {
 
   private var cachedBattery: Double = 1.0
 
-  func recordFrame(bytes count: Int) {
+  /// One encoded frame went into the stream.
+  func recordFrame() {
     queue.async {
       self.frames += 1
+      self.rollWindowLocked()
+    }
+  }
+
+  /// Bytes sent. Separate from frames: one fMP4 segment holds 100 ms of them, and
+  /// counting segments as frames showed "10 fps" at any frame rate.
+  func recordBytes(_ count: Int) {
+    queue.async {
       self.bytes += count
       self.rollWindowLocked()
     }

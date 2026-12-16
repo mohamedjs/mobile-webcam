@@ -95,7 +95,7 @@ final class FragmentedMP4Writer: NSObject {
         Telemetry.shared.recordDroppedFrame()
         return
       }
-      input.append(sample)
+      if input.append(sample) { Telemetry.shared.recordFrame() }
     }
   }
 
@@ -149,7 +149,7 @@ extension FragmentedMP4Writer: AVAssetWriterDelegate {
     guard current else { return }   // a late segment from a writer being stopped
     let isInit = segmentType == .initialization
     if isInit { initializationSegment = segmentData }
-    Telemetry.shared.recordFrame(bytes: segmentData.count)
+    Telemetry.shared.recordBytes(segmentData.count)
     delegate?.writer(self, didProduce: segmentData, isInitializationSegment: isInit)
   }
 }

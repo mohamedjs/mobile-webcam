@@ -11,7 +11,8 @@ extension CaptureSessionController: AVCaptureVideoDataOutputSampleBufferDelegate
     if activeProfile == "mjpeg" {
       guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer),
             let jpeg = mjpeg.encode(pixels, mirror: settings.mirror) else { return }
-      Telemetry.shared.recordFrame(bytes: jpeg.count)
+      Telemetry.shared.recordFrame()
+      Telemetry.shared.recordBytes(jpeg.count)
       delegate?.capture(self, didProduceJPEG: jpeg)
       return
     }
