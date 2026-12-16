@@ -199,13 +199,18 @@ test('the look reaches the ffmpeg output', () => {
     return args[args.indexOf('-vf') + 1] ?? '';
   };
   const neutral = vf({});
-  assert.ok(neutral.includes('scale=1920:1080') && !/eq=|colorbalance|vignette/.test(neutral));
+  assert.ok(neutral.includes('scale=1920:1080') && !/eq=|lutyuv|vignette/.test(neutral));
   // Every control changes the output.
   for (const look of [
     { lut: 'kodak' }, { lut: 'teal' }, { lut: 'studio' }, { lut: 'mono' }, { lut: 'warm' },
     { contrast: 10 }, { saturation: -20 }, { wbKelvin: 6200 }, { studioLight: true },
   ] as const) assert.notEqual(vf(look), neutral, JSON.stringify(look));
   assert.match(vf({ studioLight: true, vignette: 40 }), /vignette=/);
+  // Warm adds red (V up) and removes blue (U down); teal is the opposite.
+  assert.match(vf({ lut: 'warm' }), /lutyuv=u=clip\(val-\d+.*:v=clip\(val\+\d+/);
+  assert.match(vf({ lut: 'teal' }), /lutyuv=u=clip\(val\+\d+.*:v=clip\(val-\d+/);
+  // 45 ms per 1080p frame: never again in a 60 fps path.
+  for (const lut of ['kodak', 'teal', 'warm'] as const) assert.ok(!vf({ lut }).includes('colorbalance'));
 });
 
 test('LicensingModule online activate -> offline reload -> deactivate round-trip', async () => {

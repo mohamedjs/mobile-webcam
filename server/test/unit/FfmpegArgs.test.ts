@@ -26,4 +26,12 @@ for (const profile of ['fmp4', 'mjpeg'] as const) {
     }
     assert.equal(args[args.indexOf('-thread_type') + 1], 'slice');
   });
+
+  // Without it the output side holds every frame until the next one arrives.
+  test(`the output uses one thread (${profile})`, () => {
+    const args = build(profile);
+    const at = args.lastIndexOf('-threads');
+    assert.ok(at > args.indexOf('-i'));
+    assert.equal(args[at + 1], '1');
+  });
 }
