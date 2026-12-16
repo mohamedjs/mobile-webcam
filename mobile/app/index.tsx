@@ -27,6 +27,8 @@ import { useTelemetry } from '@/features/diagnostics';
 const IS_ANDROID = Platform.OS === 'android';
 
 function shortLensLabel(id: string, fallback: string): string {
+  const real = /^([\d.]+)[x×]/.exec(fallback); // Android names the real factor
+  if (real) return `${real[1]}×`;
   if (id.includes('ultrawide')) return '0.5×';
   if (id.includes('tele')) return '3×';
   if (id === 'front') return 'Front';
