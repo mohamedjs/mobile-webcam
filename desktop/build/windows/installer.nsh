@@ -11,6 +11,21 @@
   Pop $0
 !macroend
 
+; Ends everything that runs from the install folder: the app, its daemon, ffmpeg,
+; the camera helper. electron-builder only looks for the app itself, and the app
+; starts its daemon again when only that one is ended.
+!macro customCheckAppRunning
+  ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    DetailPrint "$(appClosing)"
+    nsExec::Exec 'taskkill /F /T /IM "${APP_EXECUTABLE_FILENAME}"'
+    Pop $0
+    !insertmacro webcamoFreeDriver
+    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "Get-CimInstance Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$INSTDIR\', 'CurrentCultureIgnoreCase')} | % { Stop-Process -Id $$_.ProcessId -Force }"`
+    Pop $0
+    Sleep 1000
+  ${EndIf}
+!macroend
+
 !macro customInit
   ${IfNot} ${AtLeastBuild} 22000
     MessageBox MB_OK|MB_ICONINFORMATION "Webcamo needs Windows 11 to show up as a camera in other programs. On this Windows it will install, but calls will not see it." /SD IDOK

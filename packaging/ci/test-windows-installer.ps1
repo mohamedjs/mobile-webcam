@@ -15,7 +15,16 @@ foreach ($root in 'HKLM:', 'HKCU:') {
 
 function Install {
   $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
-  if ($p.ExitCode) { throw "setup exit code $($p.ExitCode)" }
+  if ($p.ExitCode) {
+    Write-Host '--- who still uses the old files?'
+    Get-Process | Where-Object { $_.Path -like "C:\Program Files\Webcamo*" } | Format-Table Id, Path | Out-Host
+    tasklist /m WebcamoVCam.dll | Out-Host
+    Get-Service FrameServer, FrameServerMonitor | Format-Table Name, Status | Out-Host
+    Get-ChildItem "C:\Program Files\Webcamo" -Recurse -File | ForEach-Object {
+      try { [IO.File]::Move($_.FullName, "$($_.FullName).t"); [IO.File]::Move("$($_.FullName).t", $_.FullName) }
+      catch { Write-Host "locked: $($_.TargetObject) $($_.Exception.Message)" }
+    }
+    throw "setup exit code $($p.ExitCode)" }
   $dll = (Get-ItemProperty $key).'(default)'
   if (-not (Test-Path $dll)) { throw "driver registered at '$dll', which is not there" }
   Write-Host "driver: $dll"

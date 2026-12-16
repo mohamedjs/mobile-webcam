@@ -45,7 +45,8 @@ case "pump":
   pump(CameraMode(width: Int32(args[2])!, height: Int32(args[3])!, fps: Int32(args[4])!), seconds: Double(args[5])!)
 case "source":
   // The camera as macOS sees it: formats, and what a program can set.
-  let source = try WebcamoDeviceSource(localizedName: "Webcamo").streamSource!
+  let camera = try WebcamoDeviceSource(localizedName: "Webcamo")
+  let source = camera.streamSource!
   let keys: Set<CMIOExtensionProperty> = [.streamActiveFormatIndex, .streamFrameDuration]
   func state() throws -> [String: Any] {
     let p = try source.streamProperties(forProperties: keys)
@@ -71,6 +72,7 @@ case "source":
     try source.stopStream()
   }
   report("restarts", ["ok": true])
+  withExtendedLifetime(camera) {}
 default:
   print("usage: camera-test pump W H FPS SECONDS | source")
   exit(2)

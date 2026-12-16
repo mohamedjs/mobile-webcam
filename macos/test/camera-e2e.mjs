@@ -2,7 +2,7 @@
 // Not covered: macOS loading the signed extension (needs Mohamed's Apple
 // account). Usage: node macos/test/camera-e2e.mjs, after `npm run build`.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -26,7 +26,11 @@ const run = (...args) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => p.kill('SIGKILL'), 30_000);
   p.on('close', (code, signal) => {
     clearTimeout(timer);
-    if (code !== 0) reject(new Error(`camera-test ${args.join(' ')}: ${code ?? signal}`));
+    if (code !== 0) {
+      const lldb = ['-b', '-o', 'run', '-k', 'bt', '-k', 'quit', '--', bin, ...args.map(String)];
+      console.error(out, spawnSync('lldb', lldb, { encoding: 'utf8', timeout: 60_000 }).stdout);
+      reject(new Error(`camera-test ${args.join(' ')}: ${code ?? signal}`));
+    }
     else resolve(Object.fromEntries(out.trim().split('\n').map(JSON.parse).map((l) => [l.check, l])));
   });
 });
