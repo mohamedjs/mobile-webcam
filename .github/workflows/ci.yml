@@ -306,7 +306,7 @@ jobs:
           # The emulator sometimes never ends by itself and holds the job.
           script: |
             packaging/ci/test-android.sh apk/*.apk
-            pkill -9 -f 'qemu-system|crashpad_handler|netsimd' || true
+            pkill -9 -f '[q]emu-system|[c]rashpad_handler|[n]etsimd' || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
