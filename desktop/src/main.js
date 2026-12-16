@@ -143,7 +143,11 @@ async function doBringUp() {
     if (quitting) return;
     const ok = await spawnServerAndWait();
     if (quitting) return;
-    if (ok) { mode = 'owned'; return showDashboard(); }
+    if (ok) {
+      mode = 'owned';
+      if (cameraState) void reportCamera(cameraState); // a restarted daemon has forgotten
+      return showDashboard();
+    }
     if (await isUp()) { // another daemon (e.g. the service) won the port
       mode = 'attached';
       log('another daemon is serving; attaching');
@@ -162,6 +166,47 @@ setInterval(async () => {
   if (quitting || mode !== 'attached' || bringing) return;
   if (!(await isUp())) { mode = 'none'; log('attached daemon went away'); bringUp(); }
 }, 5000).unref();
+
+// ---- macOS camera ----------------------------------------------------------
+
+// The camera is a system extension inside this app; macOS installs it only when
+// the app itself asks, and a person has to allow it once in System Settings.
+const CAMERA_EXTENSION = 'com.webcamo.desktop.camera-extension';
+let cameraState = '';
+
+function activateCamera() {
+  if (process.platform !== 'darwin' || !app.isPackaged) return;
+  // macOS refuses from anywhere else, e.g. straight out of the DMG.
+  if (!app.isInApplicationsFolder()) return reportCamera('move-app');
+  let activator;
+  try {
+    activator = require(join(process.resourcesPath, 'native', 'activator.node'));
+  } catch (e) {
+    log(`camera activator not available: ${e.message}`);
+    return reportCamera('failed');
+  }
+  activator.activate(CAMERA_EXTENSION, (state, detail) => {
+    log(`camera extension: ${state} ${detail}`);
+    reportCamera(state);
+  });
+}
+
+// The dashboard explains what to do; it only knows the daemon.
+async function reportCamera(state) {
+  cameraState = state;
+  for (let i = 0; i < 20 && cameraState === state; i++) {
+    try {
+      const res = await fetch(`${ORIGIN}/api/camera`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state }),
+        signal: AbortSignal.timeout(1500),
+      });
+      if (res.ok) return;
+    } catch { /* the daemon is still starting */ }
+    await sleep(1000);
+  }
+}
 
 // ---- window ---------------------------------------------------------------
 
@@ -344,6 +389,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     createTray();
     bringUp();
+    activateCamera();
     if (SELFTEST) runSelfTest();
   });
 }

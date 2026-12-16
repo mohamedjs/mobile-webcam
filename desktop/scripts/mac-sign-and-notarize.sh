@@ -25,12 +25,15 @@ npm ci
 npm run build
 
 echo "==> 2. Building universal WebcamoExtension.systemextension"
-bash macos/build.sh extension
+macos/build.sh
+
+echo "==> 2b. Building the bundled ffmpeg"
+packaging/tools/build-ffmpeg.sh mac
 
 echo "==> 3. Packaging Electron macOS DMG with embedded CMIO extension"
 cd "$ROOT/desktop"
 npm ci
-export WEBCAMO_REQUIRE_MAC_EXTENSION=1
+export WEBCAMO_REQUIRE_MAC_EXTENSION=1 WEBCAMO_REQUIRE_TOOLS=1
 export CSC_NAME="${APPLE_SIGN_IDENTITY:-${CSC_NAME:-}}"
 npx electron-builder --mac dmg --arm64 --x64 --publish never
 

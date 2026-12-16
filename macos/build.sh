@@ -1,51 +1,56 @@
 #!/usr/bin/env bash
-# Builds the macOS app + camera extension.
+# Builds what the macOS app carries besides Electron, universal, with the plain
+# compilers (no Xcode project): the camera extension and the small module that
+# asks macOS to switch it on. Output: macos/out/.
 #
-#   ./build.sh          signed build (needs the Apple ID / team set up in Xcode)
-#   ./build.sh nosign   compile-only, cannot be installed — for checking code
+#   APPLE_TEAM_ID          the team; goes into the Mach service and group names
+#   APPLE_SIGN_IDENTITY    "Developer ID Application: ..."; without it the result
+#                          is signed ad hoc: it compiles and can be inspected,
+#                          but macOS does not activate it
+#   WEBCAMO_MAC_EXTENSION_PROFILE   Developer ID profile of the extension (optional)
+#   WEBCAMO_VERSION        version shown by macOS; it must grow with each release,
+#                          or an update keeps the old extension
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
-cd "$(dirname "$0")"
-export LANG=en_US.UTF-8
+TEAM="${APPLE_TEAM_ID:-}"
+IDENTITY="${APPLE_SIGN_IDENTITY:--}"
+VERSION="${WEBCAMO_VERSION:-$(node -p 'require("../desktop/package.json").version')}"
+PREFIX="${TEAM:+$TEAM.}"
+MIN=13.0
+OUT=out
+EXT="$OUT/WebcamoExtension.systemextension"
+FEED=../native/framefeed
+SDK="$(xcrun --sdk macosx --show-sdk-path)"
+NODE_INCLUDE="${NODE_INCLUDE:-$(dirname "$(dirname "$(node -p 'fs.realpathSync(process.execPath)')")")/include/node}"
 
-# The xcodeproj gem ships with CocoaPods; no separate gem install needed.
-GEMS=$(ls -d /opt/homebrew/Cellar/cocoapods/*/libexec/gems | head -1)
-RUBYLIB=$(ls -d "$GEMS"/xcodeproj-*/lib "$GEMS"/claide-*/lib "$GEMS"/colored2-*/lib \
-                "$GEMS"/nanaimo-*/lib "$GEMS"/CFPropertyList-*/lib "$GEMS"/atomos-*/lib \
-                "$GEMS"/activesupport-*/lib 2>/dev/null | tr '\n' ':')
-RUBYLIB="$RUBYLIB" /usr/bin/ruby generate_project.rb
+rm -rf "$OUT" && mkdir -p "$OUT/obj" "$EXT/Contents/MacOS"
 
-if [ "${1:-}" = "nosign" ]; then
-  exec xcodebuild -project Webcamo.xcodeproj -scheme Webcamo -configuration Release \
-    -derivedDataPath build \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-fi
+for arch in arm64 x86_64; do
+  target="$arch-apple-macos$MIN"
+  clang++ -std=c++17 -O2 -Wall -Wextra -target "$target" -isysroot "$SDK" \
+    -c "$FEED/framefeed.cpp" -o "$OUT/obj/framefeed-$arch.o"
+  swiftc -O -swift-version 5 -whole-module-optimization -target "$target" -sdk "$SDK" \
+    -module-name WebcamoExtension -import-objc-header WebcamoExtension/Bridging.h \
+    WebcamoExtension/*.swift "$OUT/obj/framefeed-$arch.o" -lc++ \
+    -o "$OUT/obj/WebcamoExtension-$arch"
+  clang++ -std=c++17 -fobjc-arc -O2 -Wall -target "$target" -isysroot "$SDK" -I"$NODE_INCLUDE" \
+    -bundle -undefined dynamic_lookup -framework Foundation -framework SystemExtensions \
+    activator/activator.mm -o "$OUT/obj/activator-$arch.node"
+done
+lipo -create "$OUT"/obj/WebcamoExtension-{arm64,x86_64} -output "$EXT/Contents/MacOS/WebcamoExtension"
+lipo -create "$OUT"/obj/activator-{arm64,x86_64}.node -output "$OUT/activator.node"
 
-if [ "${1:-}" = "extension" ]; then
-  # Builds universal (arm64 + x86_64) WebcamoExtension.systemextension for embedding
-  # inside the Electron desktop/release/mac*/Webcamo.app bundle.
-  SIGN_ARGS=()
-  if [ -n "${APPLE_SIGN_IDENTITY:-}" ]; then
-    SIGN_ARGS+=("CODE_SIGN_STYLE=Manual" "CODE_SIGN_IDENTITY=${APPLE_SIGN_IDENTITY}")
-  else
-    SIGN_ARGS+=("-allowProvisioningUpdates")
-  fi
-  if [ -n "${APPLE_TEAM_ID:-}" ]; then
-    SIGN_ARGS+=("DEVELOPMENT_TEAM=${APPLE_TEAM_ID}")
-  fi
-  xcodebuild -project Webcamo.xcodeproj -target WebcamoExtension -configuration Release \
-    -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
-    "${SIGN_ARGS[@]}" build
-  echo "Built extension: $(pwd)/build/Build/Products/Release/WebcamoExtension.systemextension"
-  exit 0
-fi
+fill() { sed -e "s/\$(TeamIdentifierPrefix)/$PREFIX/g" -e "s/\$(VERSION)/$VERSION/g" "$1"; }
+fill WebcamoExtension/Info.plist > "$EXT/Contents/Info.plist"
+fill WebcamoExtension/WebcamoExtension.entitlements > "$OUT/WebcamoExtension.entitlements"
+plutil -lint "$EXT/Contents/Info.plist" "$OUT/WebcamoExtension.entitlements"
+[ -z "${WEBCAMO_MAC_EXTENSION_PROFILE:-}" ] || cp "$WEBCAMO_MAC_EXTENSION_PROFILE" "$EXT/Contents/embedded.provisionprofile"
 
-xcodebuild -project Webcamo.xcodeproj -scheme Webcamo -configuration Release \
-  -derivedDataPath build -allowProvisioningUpdates build
-
-echo
-echo "Built: $(pwd)/build/Build/Products/Release/Webcamo.app"
-echo "Install it, then run it from /Applications — macOS refuses to activate a"
-echo "system extension from anywhere else:"
-echo "  cp -R build/Build/Products/Release/Webcamo.app /Applications/"
-echo "  open /Applications/Webcamo.app"
+timestamp=--timestamp
+[ "$IDENTITY" = - ] && timestamp=--timestamp=none
+codesign --force --options runtime "$timestamp" --entitlements "$OUT/WebcamoExtension.entitlements" --sign "$IDENTITY" "$EXT"
+codesign --force --options runtime "$timestamp" --sign "$IDENTITY" "$OUT/activator.node"
+codesign --verify --strict "$EXT"
+rm -rf "$OUT/obj"
+echo "Built $(pwd)/$EXT ($VERSION, $([ "$IDENTITY" = - ] && echo 'ad hoc, cannot be activated' || echo "$IDENTITY"))"

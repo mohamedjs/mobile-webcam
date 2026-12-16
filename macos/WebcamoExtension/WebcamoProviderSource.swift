@@ -1,7 +1,7 @@
 import CoreMediaIO
 import Foundation
 
-/// Publishes the single "webcamo" device to the system.
+/// Publishes the single "Webcamo" device to the system.
 final class WebcamoProviderSource: NSObject, CMIOExtensionProviderSource {
 
   private(set) var provider: CMIOExtensionProvider!
@@ -11,9 +11,8 @@ final class WebcamoProviderSource: NSObject, CMIOExtensionProviderSource {
     super.init()
 
     provider = CMIOExtensionProvider(source: self, clientQueue: clientQueue)
-    deviceSource = WebcamoDeviceSource(localizedName: "webcamo")
-
     do {
+      deviceSource = try WebcamoDeviceSource(localizedName: "Webcamo")
       try provider.addDevice(deviceSource.device)
     } catch {
       fatalError("failed to add device: \(error.localizedDescription)")
@@ -35,7 +34,7 @@ final class WebcamoProviderSource: NSObject, CMIOExtensionProviderSource {
   ) throws -> CMIOExtensionProviderProperties {
     let props = CMIOExtensionProviderProperties(dictionary: [:])
     if properties.contains(.providerManufacturer) {
-      props.manufacturer = "mobile_webcam"
+      props.manufacturer = "Webcamo"
     }
     return props
   }

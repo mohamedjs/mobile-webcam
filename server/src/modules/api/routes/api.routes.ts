@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { SettingsPatchSchema, defaultBitrateFor } from '@mobile-webcam/shared';
 import { AppError } from '../../../kernel/errors/AppError.js';
+import { HOST_CAMERA_STATES, type HostCameraState } from '../../video-device/index.js';
 import type { ApiDeps } from '../index.js';
 
 /** 402 tells the dashboard to show the lock screen; everything else is a bad request. */
@@ -17,10 +18,20 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Pr
     device: discovery.device,
     appleServiceMissing: process.platform === 'win32' && discovery.appleServiceMissing,
     tunnel: { open: tunnel.isOpen, baseUrl: tunnel.baseUrl },
-    video: { path: video.path, label: await video.label(), exists: await video.exists() },
+    video: { path: video.path, label: await video.label(), exists: await video.exists(), hostState: video.hostState },
     streamUrl: `${tunnel.baseUrl}/stream.mp4`,
     license: licensing.getStatus(),
   }));
+
+  // From the desktop app on macOS, which is the one that may install the camera.
+  app.put<{ Body: { state?: string } }>('/api/camera', async (req, reply) => {
+    const state = req.body?.state as HostCameraState;
+    if (!HOST_CAMERA_STATES.includes(state)) {
+      return reply.code(400).send({ error: 'invalid_setting', message: 'Unknown camera state' });
+    }
+    video.hostState = state;
+    return reply.code(204).send();
+  });
 
   app.get('/api/capabilities', async (_req, reply) => {
     const caps = control.capabilities;

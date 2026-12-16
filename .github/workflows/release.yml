@@ -76,7 +76,7 @@ jobs:
           npm ci
           npm run build
           if [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${CSC_LINK:-}" ]; then
-            bash macos/build.sh extension
+            macos/build.sh
             export WEBCAMO_REQUIRE_MAC_EXTENSION=1
           else
             export CSC_IDENTITY_AUTO_DISCOVERY=false

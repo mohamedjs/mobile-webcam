@@ -80,12 +80,12 @@ module.exports = async function afterPack(context) {
 
   const extSource = process.env.WEBCAMO_MAC_EXTENSION_PATH
     ? path.resolve(process.env.WEBCAMO_MAC_EXTENSION_PATH)
-    : path.join(projectRoot, 'macos', 'build', 'Build', 'Products', 'Release', 'WebcamoExtension.systemextension');
+    : path.join(projectRoot, 'macos', 'out', 'WebcamoExtension.systemextension');
 
   if (!fs.existsSync(extSource)) {
     const msg =
       `[after-pack] WebcamoExtension.systemextension not found at ${extSource}. ` +
-      'Run `bash macos/build.sh extension` on macOS before packaging a signed release.';
+      'Run `macos/build.sh` on macOS before packaging a signed release.';
     if (process.env.WEBCAMO_REQUIRE_MAC_EXTENSION === '1') {
       throw new Error(msg);
     }
@@ -99,6 +99,11 @@ module.exports = async function afterPack(context) {
   fs.rmSync(extDest, { recursive: true, force: true });
   fs.cpSync(extSource, extDest, { recursive: true, verbatimSymlinks: true });
   console.log(`[after-pack] Embedded CMIO extension -> ${extDest}`);
+
+  // The module that asks macOS to switch the extension on; main.js loads it.
+  const nativeDir = path.join(appPath, 'Contents', 'Resources', 'native');
+  fs.mkdirSync(nativeDir, { recursive: true });
+  fs.copyFileSync(path.join(path.dirname(extSource), 'activator.node'), path.join(nativeDir, 'activator.node'));
 
   const profilePath = process.env.WEBCAMO_MAC_PROVISIONING_PROFILE;
   if (profilePath) {

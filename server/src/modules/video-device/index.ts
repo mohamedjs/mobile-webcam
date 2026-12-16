@@ -28,6 +28,9 @@ function findHelper(): string | null {
   return candidates.find((p): p is string => Boolean(p) && existsSync(p as string)) ?? null;
 }
 
+export const HOST_CAMERA_STATES = ['needs-approval', 'active', 'restart', 'move-app', 'failed'] as const;
+export type HostCameraState = (typeof HOST_CAMERA_STATES)[number];
+
 /** WEBCAMO_OUTPUT=feed tries the Windows and macOS path on Linux. */
 const USE_FEED = process.platform !== 'linux' || process.env.WEBCAMO_OUTPUT === 'feed';
 
@@ -39,6 +42,8 @@ export class VideoDeviceModule {
   /** Windows and macOS: where the frames go. Linux writes to /dev/videoN. */
   readonly feed: FrameFeed | null;
   readonly #camera: WindowsCamera | null;
+  /** macOS: what the desktop app was told when it asked for the camera. */
+  hostState: HostCameraState | null = null;
 
   constructor(deps: { log: Logger; bus: EventBus; config: AppConfig }) {
     this.#log = deps.log.child({ module: 'video-device' });
@@ -63,7 +68,7 @@ export class VideoDeviceModule {
   }
 
   async exists(): Promise<boolean> {
-    if (USE_FEED) return this.#camera?.ready ?? true;
+    if (USE_FEED) return this.#camera?.ready ?? (this.hostState === null || this.hostState === 'active');
     try {
       await access(this.path);
       return true;

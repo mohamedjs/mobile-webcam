@@ -82,7 +82,7 @@ async function runDoctor(controlPort: number): Promise<void> {
       bad('Could not inspect kernel modules', 'Ensure /proc/modules is readable');
     }
   } else if (process.platform === 'darwin') {
-    info('macOS virtual camera: OBS Virtual Camera or WebcamoExtension supported');
+    info('macOS camera: open Webcamo from /Applications and allow the camera extension');
   } else if (process.platform === 'win32') {
     const ctl = findVcamCtl();
     if (!ctl) {

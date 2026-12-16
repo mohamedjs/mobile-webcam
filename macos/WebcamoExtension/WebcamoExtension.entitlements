@@ -3,6 +3,10 @@
 <plist version="1.0">
 <dict>
   <key>com.apple.security.app-sandbox</key><true/>
+  <!-- The frame feed of the desktop app on 127.0.0.1. -->
   <key>com.apple.security.network.client</key><true/>
+  <!-- The Mach service name in Info.plist has to start with this group. build.sh puts the team in. -->
+  <key>com.apple.security.application-groups</key>
+  <array><string>$(TeamIdentifierPrefix)com.webcamo.desktop</string></array>
 </dict>
 </plist>

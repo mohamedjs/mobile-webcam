@@ -17,3 +17,4 @@ mobile/modules/webcam-server/android/build/
 desktop/release/
 .cache/
 desktop/tools/
+macos/out/

@@ -465,6 +465,9 @@ const preview = {
     $('btn-preview-off').classList.toggle('hidden', !on);
     $('preview-off').classList.toggle('hidden', on);
     $('btn-preview').classList.toggle('hidden', !connected || (this.wanted() && !this.missing));
+    const todo = I18N[lang].macCamera[status?.video?.hostState];
+    $('mac-camera').textContent = todo ?? '';
+    $('mac-camera').classList.toggle('hidden', !todo);
     $('apple-missing').classList.toggle('hidden', connected || !status?.appleServiceMissing);
     $('preview-title').textContent = !connected ? t('previewNoPhone') : this.missing ? t('virtualCamera') : this.wanted() ? t('waiting') : t('previewPaused');
     $('preview-note').textContent = !connected ? t('previewNoPhoneDesc') : this.missing ? t('previewNoCamera') : t('previewDesc');

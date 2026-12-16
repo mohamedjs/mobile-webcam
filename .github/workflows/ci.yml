@@ -230,3 +230,39 @@ jobs:
             desktop/release/*.deb
             desktop/release/*.exe
             desktop/release/*.dmg
+
+  # The camera extension's own code against the desktop's frames, and the whole
+  # unsigned app started on a Mac with an iPhone "plugged in".
+  mac-camera:
+    runs-on: macos-latest
+    needs: tools
+    timeout-minutes: 30
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      WEBCAMO_REQUIRE_TOOLS: '1'
+      WEBCAMO_REQUIRE_MAC_EXTENSION: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: About this machine
+        run: sw_vers; csrutil status; xcodebuild -version; uname -m
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools-mac
+      - run: mkdir -p desktop/tools && tar -C desktop/tools -xf tools-mac.tar
+      - name: Build the server
+        run: npm ci && npm run build
+      - name: Build the extension and the activator
+        run: |
+          macos/build.sh
+          lipo -info macos/out/activator.node macos/out/WebcamoExtension.systemextension/Contents/MacOS/WebcamoExtension
+          codesign -d --entitlements - macos/out/WebcamoExtension.systemextension
+      - name: Extension code against the frame feed
+        run: node macos/test/camera-e2e.mjs
+      - name: Package the app
+        working-directory: desktop
+        run: npm ci && npm run dist -- --mac dir --publish never
+      - name: Start the app with a fake iPhone
+        run: packaging/ci/test-mac-app.sh

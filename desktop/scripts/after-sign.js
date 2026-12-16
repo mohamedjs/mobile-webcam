@@ -44,7 +44,7 @@ module.exports = async function afterSign(context) {
     const extEntitlements = path.join(
       projectRoot,
       'macos',
-      'WebcamoExtension',
+      'out', // with the team id filled in by macos/build.sh
       'WebcamoExtension.entitlements',
     );
     const appEntitlements = path.join(
