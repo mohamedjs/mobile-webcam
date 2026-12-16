@@ -4,53 +4,115 @@ on:
   push:
     paths:
       - 'windows/WebcamoVCam/**'
+      - 'native/framefeed/**'
+      - 'server/src/modules/video-device/**'
       - 'desktop/build/windows/**'
       - 'desktop/scripts/after-pack.js'
       - 'desktop/package.json'
       - '.github/workflows/windows-vcam.yml'
-  pull_request:
-    paths:
-      - 'windows/WebcamoVCam/**'
-      - 'desktop/build/windows/**'
-      - 'desktop/package.json'
   workflow_dispatch:
 
+concurrency:
+  group: vcam-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-vcam-and-nsis:
-    runs-on: windows-latest
-    timeout-minutes: 30
+  # The real thing: Windows' own camera service loads the DLL, and a program
+  # opens the camera and checks the pictures the daemon sent.
+  camera:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64 }
+          - { os: windows-11-arm, arch: ARM64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Configure & compile WebcamoVCam.dll (MSVC C++20)
+      - name: Compile the driver
+        shell: pwsh
+        run: |
+          cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -A ${{ matrix.arch }}
+          cmake --build windows/WebcamoVCam/build --config Release
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Build the server
+        run: |
+          npm ci
+          npm run build
+
+      - name: Feed and reader tests
+        shell: bash
+        env:
+          WEBCAMO_FEED_DUMP: ${{ github.workspace }}/windows/WebcamoVCam/build/Release/feed-dump.exe
+        working-directory: server
+        run: node --test --test-force-exit --experimental-strip-types test/unit/FrameFeed.test.ts
+
+      - name: About this machine
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          [Environment]::OSVersion.VersionString
+          Get-Service FrameServer, FrameServerMonitor | Format-Table Name, Status, StartType
+          if (Get-Command Get-WindowsFeature -ErrorAction SilentlyContinue) { Get-WindowsFeature *Media-Foundation* | Format-Table }
+
+      - name: Install the driver where Windows services can read it
+        shell: pwsh
+        run: |
+          $dir = "C:\Program Files\WebcamoTest"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item windows/WebcamoVCam/build/Release/*.dll, windows/WebcamoVCam/build/Release/*.exe $dir
+          & "$dir\webcamo-vcam-ctl.exe" --register
+          if ($LASTEXITCODE) { exit 1 }
+          & "$dir\webcamo-vcam-ctl.exe" --check
+          if ($LASTEXITCODE) { exit 1 }
+          "WEBCAMO_VCAM_CTL=$dir\webcamo-vcam-ctl.exe" >> $env:GITHUB_ENV
+          # Nobody can answer the camera privacy question here.
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            $k = "$root\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
+            New-Item -Force $k, "$k\NonPackaged" | Out-Null
+            Set-ItemProperty $k Value Allow
+            Set-ItemProperty "$k\NonPackaged" Value Allow
+          }
+
+      - name: Open the camera and check the pictures
+        run: node windows/WebcamoVCam/test/camera-e2e.mjs
+
+      - name: Camera service events
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-WinEvent -FilterHashtable @{LogName='Application','System'; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'FrameServer|Webcamo|svchost|camera' } | Select-Object -First 20 | Format-List TimeCreated, ProviderName, Message
+
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Compile the driver
         shell: pwsh
         run: |
           cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -A x64
           cmake --build windows/WebcamoVCam/build --config Release
-          Get-Item windows/WebcamoVCam/build/Release/WebcamoVCam.dll
-          Get-Item windows/WebcamoVCam/build/Release/webcamo-vcam-ctl.exe
-
-      - name: Verify per-user COM registration (regsvr32 HKCU)
-        shell: pwsh
-        run: |
-          $dll = (Resolve-Path windows/WebcamoVCam/build/Release/WebcamoVCam.dll).Path
-          $p = Start-Process -FilePath regsvr32.exe -ArgumentList "/s","/n","/i:user","`"$dll`"" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "regsvr32 register failed with exit $($p.ExitCode)" }
-          $key = "HKCU:\Software\Classes\CLSID\{9B4A2F7E-3C81-4D5A-A6E2-71C8F0B43E91}\InprocServer32"
-          if (-not (Test-Path $key)) { throw "Expected HKCU CLSID registration key missing" }
-          $u = Start-Process -FilePath regsvr32.exe -ArgumentList "/s","/u","/n","/i:user","`"$dll`"" -Wait -PassThru
-          if ($u.ExitCode -ne 0) { throw "regsvr32 unregister failed with exit $($u.ExitCode)" }
+          if ($LASTEXITCODE) { exit 1 }
 
       - name: Build server bundle
         run: |
           npm ci
           npm run build
 
-      - name: Build Electron NSIS installer with embedded WebcamoVCam.dll
+      - name: Build the installer with the driver inside
         working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -59,11 +121,13 @@ jobs:
           npm ci
           npm run dist -- --win nsis --publish never
 
+      - name: Install, check the camera, remove
+        shell: pwsh
+        run: packaging/ci/test-windows-installer.ps1
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: webcamo-windows-vcam-installer
+          name: webcamo-windows-installer
           if-no-files-found: error
-          path: |
-            windows/WebcamoVCam/build/Release/WebcamoVCam.dll
-            windows/WebcamoVCam/build/Release/webcamo-vcam-ctl.exe
-            desktop/release/Webcamo-Setup-*.exe
+          path: desktop/release/Webcamo-Setup-*.exe

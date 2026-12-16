@@ -1,167 +1,76 @@
 #include <windows.h>
-#include <mfapi.h>
-#include <mfvirtualcamera.h>
 #include <shlwapi.h>
-#include <wrl/client.h>
-#include <atomic>
+#include <wrl.h>
 #include <string>
 
+#include "Activate.h"
 #include "WebcamoGuids.h"
-#include "WebcamoMediaSource.h"
-
-using Microsoft::WRL::ComPtr;
 
 namespace {
-HMODULE g_module = nullptr;
-std::atomic<ULONG> g_serverLocks{ 0 };
 
-class WebcamoClassFactory final : public IClassFactory {
+HMODULE g_module = nullptr;
+
+class Factory final
+  : public Microsoft::WRL::RuntimeClass<
+      Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IClassFactory> {
 public:
-  ULONG STDMETHODCALLTYPE AddRef() override { return ++refCount_; }
-  ULONG STDMETHODCALLTYPE Release() override {
-    const ULONG c = --refCount_;
-    if (c == 0) delete this;
-    return c;
-  }
-  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-    if (!ppv) return E_POINTER;
-    if (riid == IID_IUnknown || riid == IID_IClassFactory) {
-      *ppv = static_cast<IClassFactory*>(this);
-      AddRef();
-      return S_OK;
-    }
-    *ppv = nullptr;
-    return E_NOINTERFACE;
-  }
-  HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* pUnkOuter, REFIID riid, void** ppv) override {
-    if (pUnkOuter != nullptr) return CLASS_E_NOAGGREGATION;
-    ComPtr<WebcamoMediaSource> src;
-    src.Attach(new WebcamoMediaSource());
-    HRESULT hr = src->Initialize();
+  STDMETHODIMP CreateInstance(IUnknown* outer, REFIID riid, void** object) override {
+    if (object == nullptr) return E_POINTER;
+    *object = nullptr;
+    if (outer != nullptr) return CLASS_E_NOAGGREGATION;
+    auto activate = Microsoft::WRL::Make<Activate>();
+    if (!activate) return E_OUTOFMEMORY;
+    const HRESULT hr = activate->Initialize();
     if (FAILED(hr)) return hr;
-    return src->QueryInterface(riid, ppv);
-  }
-  HRESULT STDMETHODCALLTYPE LockServer(BOOL fLock) override {
-    if (fLock) ++g_serverLocks;
-    else --g_serverLocks;
+    // Some callers ask for the camera itself instead of its activation object.
+    if (FAILED(activate.CopyTo(riid, object))) return activate->ActivateObject(riid, object);
     return S_OK;
   }
-
-private:
-  std::atomic<ULONG> refCount_{ 1 };
+  STDMETHODIMP LockServer(BOOL) override { return S_OK; }
 };
 
-HRESULT RegisterComClsid(HKEY rootKey) {
-  wchar_t modulePath[MAX_PATH] = {};
-  if (GetModuleFileNameW(g_module, modulePath, MAX_PATH) == 0) {
-    return HRESULT_FROM_WIN32(GetLastError());
-  }
+std::wstring ClsidKey() { return std::wstring(L"Software\\Classes\\CLSID\\") + kWebcamoClsidString; }
 
-  const std::wstring clsidSubkey = std::wstring(L"Software\\Classes\\CLSID\\") + kWebcamoClsidString;
-  const std::wstring inprocSubkey = clsidSubkey + L"\\InprocServer32";
-
-  HKEY hKey = nullptr;
-  LONG rc = RegCreateKeyExW(rootKey, clsidSubkey.c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr);
-  if (rc != ERROR_SUCCESS) return HRESULT_FROM_WIN32(rc);
-  RegSetValueExW(
-    hKey,
-    nullptr,
-    0,
-    REG_SZ,
-    reinterpret_cast<const BYTE*>(kWebcamoFriendlyName),
-    static_cast<DWORD>((wcslen(kWebcamoFriendlyName) + 1) * sizeof(wchar_t))
-  );
-  RegCloseKey(hKey);
-
-  rc = RegCreateKeyExW(rootKey, inprocSubkey.c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr);
-  if (rc != ERROR_SUCCESS) return HRESULT_FROM_WIN32(rc);
-  RegSetValueExW(
-    hKey,
-    nullptr,
-    0,
-    REG_SZ,
-    reinterpret_cast<const BYTE*>(modulePath),
-    static_cast<DWORD>((wcslen(modulePath) + 1) * sizeof(wchar_t))
-  );
-  constexpr wchar_t kThreadingModel[] = L"Both";
-  RegSetValueExW(
-    hKey,
-    L"ThreadingModel",
-    0,
-    REG_SZ,
-    reinterpret_cast<const BYTE*>(kThreadingModel),
-    sizeof(kThreadingModel)
-  );
-  RegCloseKey(hKey);
-  return S_OK;
+LSTATUS SetValue(const std::wstring& key, const wchar_t* name, const wchar_t* value) {
+  return RegSetKeyValueW(HKEY_LOCAL_MACHINE, key.c_str(), name, REG_SZ, value,
+                         static_cast<DWORD>((wcslen(value) + 1) * sizeof(wchar_t)));
 }
 
-HRESULT UnregisterComClsid(HKEY rootKey) {
-  const std::wstring clsidSubkey = std::wstring(L"Software\\Classes\\CLSID\\") + kWebcamoClsidString;
-  const LONG rc = SHDeleteKeyW(rootKey, clsidSubkey.c_str());
-  if (rc == ERROR_FILE_NOT_FOUND || rc == ERROR_SUCCESS) return S_OK;
-  return HRESULT_FROM_WIN32(rc);
-}
-} // namespace
+}  // namespace
 
-BOOL APIENTRY DllMain(HMODULE hModule, DWORD ulReason, LPVOID) {
-  if (ulReason == DLL_PROCESS_ATTACH) {
-    g_module = hModule;
-    DisableThreadLibraryCalls(hModule);
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+  if (reason == DLL_PROCESS_ATTACH) {
+    g_module = module;
+    DisableThreadLibraryCalls(module);
   }
   return TRUE;
 }
 
-extern "C" HRESULT STDMETHODCALLTYPE DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv) {
-  if (rclsid != CLSID_WebcamoMediaSource) return CLASS_E_CLASSNOTAVAILABLE;
-  ComPtr<WebcamoClassFactory> factory;
-  factory.Attach(new WebcamoClassFactory());
-  return factory->QueryInterface(riid, ppv);
+STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, LPVOID* object) {
+  if (clsid != CLSID_WebcamoMediaSource) return CLASS_E_CLASSNOTAVAILABLE;
+  auto factory = Microsoft::WRL::Make<Factory>();
+  return factory ? factory.CopyTo(riid, object) : E_OUTOFMEMORY;
 }
 
-extern "C" HRESULT STDMETHODCALLTYPE DllCanUnloadNow() {
-  return g_serverLocks.load() == 0 ? S_OK : S_FALSE;
+// Never unloaded while its host runs: a camera thread could still be inside.
+// The Windows services that host it end by themselves when no camera is open.
+STDAPI DllCanUnloadNow() { return S_FALSE; }
+
+// HKLM only: the camera is loaded by Windows services, which do not see the
+// registration of one user (docs/design/106-frame-feed.md).
+STDAPI DllRegisterServer() {
+  wchar_t path[MAX_PATH] = {};
+  const DWORD n = GetModuleFileNameW(g_module, path, MAX_PATH);
+  if (n == 0) return HRESULT_FROM_WIN32(GetLastError());
+  if (n == MAX_PATH) return HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE);
+  const std::wstring server = ClsidKey() + L"\\InprocServer32";
+  LSTATUS rc = SetValue(ClsidKey(), nullptr, kWebcamoFriendlyName);
+  if (rc == ERROR_SUCCESS) rc = SetValue(server, nullptr, path);
+  if (rc == ERROR_SUCCESS) rc = SetValue(server, L"ThreadingModel", L"Both");
+  return HRESULT_FROM_WIN32(rc);
 }
 
-extern "C" HRESULT STDMETHODCALLTYPE DllRegisterServer() {
-  return RegisterComClsid(HKEY_LOCAL_MACHINE);
-}
-
-extern "C" HRESULT STDMETHODCALLTYPE DllUnregisterServer() {
-  return UnregisterComClsid(HKEY_LOCAL_MACHINE);
-}
-
-// Supports per-user HKCU registration without UAC elevation:
-//   regsvr32 /s /n /i:user WebcamoVCam.dll
-//   regsvr32 /s /u /n /i:user WebcamoVCam.dll
-extern "C" HRESULT STDMETHODCALLTYPE DllInstall(BOOL bInstall, PCWSTR pszCmdLine) {
-  const bool perUser = pszCmdLine != nullptr && _wcsicmp(pszCmdLine, L"user") == 0;
-  HKEY root = perUser ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE;
-  return bInstall ? RegisterComClsid(root) : UnregisterComClsid(root);
-}
-
-extern "C" HRESULT STDMETHODCALLTYPE WebcamoRegisterVirtualCamera(IMFVirtualCamera** outCamera) {
-  if (outCamera == nullptr) return E_POINTER;
-  ComPtr<IMFVirtualCamera> cam;
-  HRESULT hr = MFCreateVirtualCamera(
-    MFVirtualCameraType_SoftwareCameraSource,
-    MFVirtualCameraLifetime_Session,
-    MFVirtualCameraAccess_CurrentUser,
-    kWebcamoFriendlyName,
-    kWebcamoClsidString,
-    nullptr,
-    0,
-    &cam
-  );
-  if (FAILED(hr)) return hr;
-  hr = cam->Start(nullptr);
-  if (FAILED(hr)) return hr;
-  *outCamera = cam.Detach();
-  return S_OK;
-}
-
-extern "C" HRESULT STDMETHODCALLTYPE WebcamoUnregisterVirtualCamera(IMFVirtualCamera* camera) {
-  if (camera == nullptr) return S_OK;
-  camera->Stop();
-  return camera->Remove();
+STDAPI DllUnregisterServer() {
+  const LSTATUS rc = SHDeleteKeyW(HKEY_LOCAL_MACHINE, ClsidKey().c_str());
+  return rc == ERROR_FILE_NOT_FOUND ? S_OK : HRESULT_FROM_WIN32(rc);
 }
