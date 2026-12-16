@@ -56,7 +56,6 @@ private:
 
   std::mutex mutex_;
   bool shutdown_ = false;
-  bool started_ = false;
   bool announced_ = false;  // MENewStream was sent once
   Microsoft::WRL::ComPtr<IMFMediaEventQueue> queue_;
   Microsoft::WRL::ComPtr<IMFAttributes> attributes_;

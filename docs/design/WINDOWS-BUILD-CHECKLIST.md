@@ -1,34 +1,34 @@
-# Windows Virtual Camera & Installer Checklist
+# Windows: build, signing and what to check
+Design and reasons: [106-frame-feed.md](./106-frame-feed.md). **Windows 11 only** (the camera API does not exist on Windows 10).
 
-> `WebcamoVCam.dll` requires the Windows 10/11 SDK (`mfvirtualcamera.h`, SDK 10.0.22000+) and MSVC, which are not installed on this Linux machine. Build via GitHub Actions (`windows-vcam.yml`) or directly on Windows 11.
+## What CI proves on every push (`windows-vcam.yml`)
+- The driver compiles for x64 and ARM64.
+- On Windows 11 and Windows Server 2025, the Windows camera service loads it and a program opens the camera: standby card, 1080p30, 720p30, 720p60, right colours, a size change during a call.
+- The real installer: installs, the app creates the camera, upgrades while the camera is in use, removes everything.
 
-## 1. Automated CI Build & Verification (No Local Windows PC Required)
-- [ ] Run the GitHub Actions workflow `.github/workflows/windows-vcam.yml` (auto-triggers on push/PR touching `windows/WebcamoVCam/` or via **Actions → Windows Virtual Camera & Installer → Run workflow**).
-- [ ] Confirm all steps pass:
-  1. CMake + Visual Studio 2022 compiles `WebcamoVCam.dll` and `webcamo-vcam-ctl.exe`.
-  2. `regsvr32 /s /n /i:user WebcamoVCam.dll` registers `HKCU\Software\Classes\CLSID\{9B4A2F7E-3C81-4D5A-A6E2-71C8F0B43E91}` cleanly and unregisters cleanly.
-  3. `electron-builder --win nsis` embeds both binaries in `resources/vcam/` (`WEBCAMO_REQUIRE_WIN_VCAM=1`) and produces `Webcamo-Setup-*.exe`.
+Not covered by CI: a phone on a cable, Zoom/Meet/Teams/OBS, SmartScreen.
 
-## 2. Local Build on Windows 11 (Optional)
+## Build on a Windows 11 PC (optional)
 ```powershell
-cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -G "Visual Studio 17 2022" -A x64
+cmake -S windows/WebcamoVCam -B windows/WebcamoVCam/build -A x64
 cmake --build windows/WebcamoVCam/build --config Release
-npm ci
-npm run build
-cd desktop
-npm ci
+npm ci; npm run build
+cd desktop; npm ci
 $env:WEBCAMO_REQUIRE_WIN_VCAM = "1"
 npm run dist -- --win nsis --publish never
 ```
 
-## 3. Code Signing (Azure Trusted Signing — Recommended for SmartScreen)
-- [ ] Provision an **Azure Trusted Signing** account + certificate profile (gives immediate Windows SmartScreen reputation).
-- [ ] Add `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TRUSTED_SIGNING_ENDPOINT`, `AZURE_TRUSTED_SIGNING_ACCOUNT`, and `AZURE_TRUSTED_SIGNING_CERT_PROFILE` to GitHub Actions secrets (never commit credentials).
-- [ ] Sign `WebcamoVCam.dll`, `webcamo-vcam-ctl.exe`, `Webcamo.exe`, and `Webcamo-Setup-*.exe` in `.github/workflows/release.yml` before uploading release assets.
+## Code signing (Azure Trusted Signing, for SmartScreen)
+- [ ] Create an Azure Trusted Signing account and certificate profile.
+- [ ] Add `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TRUSTED_SIGNING_ENDPOINT`, `AZURE_TRUSTED_SIGNING_ACCOUNT`, `AZURE_TRUSTED_SIGNING_CERT_PROFILE` to GitHub Actions secrets.
+- [ ] Sign `WebcamoVCam.dll`, `webcamo-vcam-ctl.exe`, `Webcamo.exe` and the setup in `release.yml`.
 
-## 4. On-Device Verification (Windows 11 & Windows 10 22H2+)
-- [ ] Install `Webcamo-Setup-*.exe` as a standard (non-admin) user — verify zero UAC elevation prompt.
-- [ ] Run `resources\vcam\webcamo-vcam-ctl.exe --check` — verify `OK: MFCreateVirtualCamera available`.
-- [ ] Launch Webcamo and verify **Webcamo** appears in Windows Camera app, Zoom, Google Meet, Microsoft Teams, Discord, and OBS without installing OBS Virtual Camera or UnityCapture.
-- [ ] Wire desktop ffmpeg raw NV12 pipe writer to `Local\WebcamoFrameRing` (shared memory layout in `windows/WebcamoVCam/include/WebcamoSharedMemory.h`) and verify live video frames render end-to-end.
-- [ ] Uninstall via Windows Apps & Features and verify `HKCU\Software\Classes\CLSID\{9B4A2F7E-3C81-4D5A-A6E2-71C8F0B43E91}` is cleanly removed.
+## On a real Windows 11 PC
+- [ ] Install. Windows asks for administrator rights **once**: the camera is registered for the whole computer.
+- [ ] iPhone: install "Apple Devices" from the Microsoft Store (free). Its USB service cannot be shipped with another app. The dashboard shows the link when it is missing.
+- [ ] Android: USB debugging on, accept the question on the phone.
+- [ ] **Webcamo** is in the camera list of Windows Camera, Chrome (Meet), Zoom, Teams, Discord and OBS, and the picture is live.
+- [ ] Change resolution and fps during a call: the call goes on.
+- [ ] Pull the cable: the standby card shows; plug in again: the picture returns.
+- [ ] If the camera does not appear: `"C:\Program Files\Webcamo\resources\vcam\webcamo-vcam-ctl.exe" --check`, and `--probe 1280x720@30` while Webcamo runs.
+- [ ] Remove Webcamo in Settings: the camera is gone.

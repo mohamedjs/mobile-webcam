@@ -12,8 +12,7 @@
 !macroend
 
 !macro customInit
-  ${If} ${AtLeastWin11}
-  ${Else}
+  ${IfNot} ${AtLeastBuild} 22000
     MessageBox MB_OK|MB_ICONINFORMATION "Webcamo needs Windows 11 to show up as a camera in other programs. On this Windows it will install, but calls will not see it." /SD IDOK
   ${EndIf}
 !macroend

@@ -15,6 +15,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps): Pr
     profile: pipeline.profile,
     directMode: config.current.directMode,
     device: discovery.device,
+    appleServiceMissing: process.platform === 'win32' && discovery.appleServiceMissing,
     tunnel: { open: tunnel.isOpen, baseUrl: tunnel.baseUrl },
     video: { path: video.path, label: await video.label(), exists: await video.exists() },
     streamUrl: `${tunnel.baseUrl}/stream.mp4`,

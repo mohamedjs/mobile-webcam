@@ -45,8 +45,9 @@ STDMETHODIMP MediaSource::Start(IMFPresentationDescriptor* descriptor, const GUI
   if (format != nullptr && *format != GUID_NULL) return MF_E_UNSUPPORTED_TIME_FORMAT;
   std::lock_guard<std::mutex> lock(mutex_);
   if (shutdown_) return MF_E_SHUTDOWN;
-  if (started_) return MF_E_INVALID_STATE_TRANSITION;
 
+  // Also while started: Windows starts again for the next program after
+  // stopping only the stream.
   BOOL selected = FALSE;
   ComPtr<IMFStreamDescriptor> sd;
   RETURN_IF_FAILED(descriptor->GetStreamDescriptorByIndex(0, &selected, &sd));
@@ -56,7 +57,6 @@ STDMETHODIMP MediaSource::Start(IMFPresentationDescriptor* descriptor, const GUI
   time.vt = VT_I8;
   time.hVal.QuadPart = MFGetSystemTime();
   RETURN_IF_FAILED(queue_->QueueEventParamVar(MESourceStarted, GUID_NULL, S_OK, &time));
-  started_ = true;
   if (!selected) return S_OK;
 
   ComPtr<IMFMediaTypeHandler> handler;
@@ -72,8 +72,6 @@ STDMETHODIMP MediaSource::Start(IMFPresentationDescriptor* descriptor, const GUI
 STDMETHODIMP MediaSource::Stop() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (shutdown_) return MF_E_SHUTDOWN;
-  if (!started_) return MF_E_INVALID_STATE_TRANSITION;
-  started_ = false;
   stream_->Stop();
   PROPVARIANT time;
   PropVariantInit(&time);
@@ -163,7 +161,7 @@ STDMETHODIMP MediaSource::GetEvent(DWORD flags, IMFMediaEvent** event) {
   const auto q = Queue();
   return q ? q->GetEvent(flags, event) : MF_E_SHUTDOWN;
 }
-STDMETHODIMP MediaSource::QueueEvent(MediaEventType type, REFGUID ext, HRESULT status, const PROPVARIANT* value) {
+STDMETHODIMP MediaSource::QueueEvent(MediaEventType type, REFGUID ext, HRESULT status, const PROPVARIANT* data) {
   const auto q = Queue();
-  return q ? q->QueueEventParamVar(type, ext, status, value) : MF_E_SHUTDOWN;
+  return q ? q->QueueEventParamVar(type, ext, status, data) : MF_E_SHUTDOWN;
 }

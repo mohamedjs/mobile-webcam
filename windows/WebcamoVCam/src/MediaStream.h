@@ -57,6 +57,7 @@ private:
   std::deque<Microsoft::WRL::ComPtr<IUnknown>> requests_;
   Microsoft::WRL::ComPtr<IMFMediaSource> source_;
   Microsoft::WRL::ComPtr<IMFMediaEventQueue> queue_;
+  Microsoft::WRL::ComPtr<IMFMediaType> type_;  // the last one that was started
   Microsoft::WRL::ComPtr<IMFStreamDescriptor> descriptor_;
   Microsoft::WRL::ComPtr<IMFAttributes> attributes_;
   Microsoft::WRL::ComPtr<IMFVideoSampleAllocator> allocator_;

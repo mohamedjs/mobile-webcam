@@ -122,6 +122,7 @@ HRESULT MediaStream::Start(IMFMediaType* type) {
     // Buffers this device needs are shared with the program by Windows itself.
     if (allocator_) RETURN_IF_FAILED(allocator_->InitializeSampleAllocator(10, type));
     state_ = MF_STREAM_STATE_RUNNING;
+    type_ = type;
     stopping_ = false;
     requests_.clear();
     queue = queue_;
@@ -257,15 +258,29 @@ STDMETHODIMP MediaStream::RequestSample(IUnknown* token) {
 }
 
 STDMETHODIMP MediaStream::SetStreamState(MF_STREAM_STATE state) {
-  std::lock_guard<std::mutex> lock(mutex_);
-  if (shutdown_) return MF_E_SHUTDOWN;
-  // The worker stays; it only answers requests while running. Start and Stop of
-  // the source create and end it.
-  if (state == MF_STREAM_STATE_RUNNING && !worker_.joinable()) return MF_E_INVALID_STATE_TRANSITION;
-  if (state == MF_STREAM_STATE_STOPPED) requests_.clear();
-  state_ = state;
-  wake_.notify_all();
-  return S_OK;
+  ComPtr<IMFMediaType> type;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (shutdown_) return MF_E_SHUTDOWN;
+    if (state == state_) return S_OK;
+    // Paused and back: the worker stays and only answers while running.
+    if (state == MF_STREAM_STATE_PAUSED || state_ == MF_STREAM_STATE_PAUSED) {
+      if (state == MF_STREAM_STATE_PAUSED && state_ != MF_STREAM_STATE_RUNNING) return MF_E_INVALID_STATE_TRANSITION;
+      if (state != MF_STREAM_STATE_STOPPED) {
+        state_ = state;
+        wake_.notify_all();
+        return S_OK;
+      }
+    }
+    type = type_;
+  }
+  if (state == MF_STREAM_STATE_STOPPED) return Stop();
+  if (!type) {
+    ComPtr<IMFMediaTypeHandler> handler;
+    RETURN_IF_FAILED(descriptor_->GetMediaTypeHandler(&handler));
+    RETURN_IF_FAILED(handler->GetCurrentMediaType(&type));
+  }
+  return Start(type.Get());
 }
 
 STDMETHODIMP MediaStream::GetStreamState(MF_STREAM_STATE* state) {
@@ -301,7 +316,7 @@ STDMETHODIMP MediaStream::GetEvent(DWORD flags, IMFMediaEvent** event) {
   const auto q = Queue();
   return q ? q->GetEvent(flags, event) : MF_E_SHUTDOWN;
 }
-STDMETHODIMP MediaStream::QueueEvent(MediaEventType type, REFGUID ext, HRESULT status, const PROPVARIANT* value) {
+STDMETHODIMP MediaStream::QueueEvent(MediaEventType type, REFGUID ext, HRESULT status, const PROPVARIANT* data) {
   const auto q = Queue();
-  return q ? q->QueueEventParamVar(type, ext, status, value) : MF_E_SHUTDOWN;
+  return q ? q->QueueEventParamVar(type, ext, status, data) : MF_E_SHUTDOWN;
 }
