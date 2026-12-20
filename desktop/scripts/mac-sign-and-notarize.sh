@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build, embed WebcamoExtension.systemextension, sign, notarize, and verify the macOS DMG.
+# Build, embed com.webcamo.desktop.camera-extension.systemextension, sign, notarize, and verify the macOS DMG.
 # Run on macOS with Xcode + Developer ID Application certificate in your Keychain (or CSC_LINK).
 #
 # Required env vars for signed + notarized release:
@@ -24,7 +24,7 @@ echo "==> 1. Building shared, licensing, and server bundle"
 npm ci
 npm run build
 
-echo "==> 2. Building universal WebcamoExtension.systemextension"
+echo "==> 2. Building universal com.webcamo.desktop.camera-extension.systemextension"
 macos/build.sh
 
 echo "==> 2b. The bundled ffmpeg and adb"

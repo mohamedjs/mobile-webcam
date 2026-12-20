@@ -4,7 +4,7 @@
 # Modes:
 #   Default (no APPLE_* env vars set):
 #     Builds an UNSIGNED local DMG for testing (embeds bundled ffmpeg, adb, and
-#     ad-hoc signed WebcamoExtension.systemextension). macOS will NOT activate the
+#     ad-hoc signed com.webcamo.desktop.camera-extension.systemextension). macOS will NOT activate the
 #     camera extension without a Developer ID signature.
 #
 #   Signed & notarized release (APPLE_* env vars set per docs/design/MACOS-BUILD-CHECKLIST.md):
@@ -200,7 +200,7 @@ say "Unsigned macOS build complete! Artifacts in desktop/release/:"
 ls -lh "$ROOT"/desktop/release/*.dmg
 echo
 warn "UNSIGNED LOCAL BUILD — FOR TESTING ONLY:"
-warn "  - The app launches and bundles ffmpeg + adb + WebcamoExtension.systemextension."
+warn "  - The app launches and bundles ffmpeg + adb + com.webcamo.desktop.camera-extension.systemextension."
 warn "  - macOS will NOT activate the camera extension without a Developer ID signature,"
 warn "    so Webcamo will NOT appear as a webcam in FaceTime, Zoom, Google Meet, or OBS."
 warn "  - For a signed + notarized build that enables the system camera:"

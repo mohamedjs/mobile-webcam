@@ -19,7 +19,8 @@ VERSION="${WEBCAMO_VERSION:-$(node -p 'require("../desktop/package.json").versio
 PREFIX="${TEAM:+$TEAM.}"
 MIN=13.0
 OUT=out
-EXT="$OUT/WebcamoExtension.systemextension"
+# macOS finds the extension by its bundle id, so the folder must be named after it.
+EXT="$OUT/com.webcamo.desktop.camera-extension.systemextension"
 FEED=../native/framefeed
 SDK="$(xcrun --sdk macosx --show-sdk-path)"
 NODE_INCLUDE="${NODE_INCLUDE:-$(dirname "$(dirname "$(node -p 'fs.realpathSync(process.execPath)')")")/include/node}"

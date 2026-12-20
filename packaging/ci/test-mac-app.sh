@@ -8,6 +8,12 @@ rm -rf /Applications/Webcamo.app
 cp -R "desktop/release/$arch/Webcamo.app" /Applications/
 app=/Applications/Webcamo.app
 ls "$app/Contents/Library/SystemExtensions" "$app/Contents/Resources/tools" "$app/Contents/Resources/native"
+# macOS finds an extension only in a folder named after its bundle id. An
+# unsigned app never gets far enough to show that, so check the name here.
+for ext in "$app"/Contents/Library/SystemExtensions/*.systemextension; do
+  id=$(plutil -extract CFBundleIdentifier raw "$ext/Contents/Info.plist")
+  [ "$(basename "$ext")" = "$id.systemextension" ] || { echo "$(basename "$ext") must be named $id.systemextension" >&2; exit 1; }
+done
 clang++ -std=c++17 -O2 -o /tmp/feed-dump native/framefeed/*.cpp
 
 node packaging/ci/fake-iphone.mjs 27515 & phone=$!

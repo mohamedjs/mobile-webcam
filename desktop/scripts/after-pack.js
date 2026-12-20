@@ -30,12 +30,12 @@ function copyTools(context) {
  * electron-builder afterPack hook.
  *
  * On macOS: embeds the prebuilt CoreMediaIO camera system extension into
- *   Webcamo.app/Contents/Library/SystemExtensions/WebcamoExtension.systemextension
+ *   Webcamo.app/Contents/Library/SystemExtensions/com.webcamo.desktop.camera-extension.systemextension
  * and copies a Developer ID provisioning profile (when provided via env) to
  *   Webcamo.app/Contents/embedded.provisionprofile.
  *
  * Env vars (all optional for unsigned CI; required for signed release builds):
- * - WEBCAMO_MAC_EXTENSION_PATH       override path to WebcamoExtension.systemextension
+ * - WEBCAMO_MAC_EXTENSION_PATH       override path to com.webcamo.desktop.camera-extension.systemextension
  * - WEBCAMO_MAC_PROVISIONING_PROFILE path to Developer ID .provisionprofile for com.webcamo.desktop
  * - WEBCAMO_REQUIRE_MAC_EXTENSION=1  fail the build if the .systemextension is missing
  */
@@ -81,11 +81,11 @@ module.exports = async function afterPack(context) {
 
   const extSource = process.env.WEBCAMO_MAC_EXTENSION_PATH
     ? path.resolve(process.env.WEBCAMO_MAC_EXTENSION_PATH)
-    : path.join(projectRoot, 'macos', 'out', 'WebcamoExtension.systemextension');
+    : path.join(projectRoot, 'macos', 'out', 'com.webcamo.desktop.camera-extension.systemextension');
 
   if (!fs.existsSync(extSource)) {
     const msg =
-      `[after-pack] WebcamoExtension.systemextension not found at ${extSource}. ` +
+      `[after-pack] com.webcamo.desktop.camera-extension.systemextension not found at ${extSource}. ` +
       'Run `macos/build.sh` on macOS before packaging a signed release.';
     if (process.env.WEBCAMO_REQUIRE_MAC_EXTENSION === '1') {
       throw new Error(msg);
@@ -95,7 +95,9 @@ module.exports = async function afterPack(context) {
   }
 
   const extDestDir = path.join(appPath, 'Contents', 'Library', 'SystemExtensions');
-  const extDest = path.join(extDestDir, 'WebcamoExtension.systemextension');
+  // macOS looks the extension up by its bundle id: with any other folder name it
+  // answers "Extension not found in App bundle".
+  const extDest = path.join(extDestDir, 'com.webcamo.desktop.camera-extension.systemextension');
   fs.mkdirSync(extDestDir, { recursive: true });
   fs.rmSync(extDest, { recursive: true, force: true });
   fs.cpSync(extSource, extDest, { recursive: true, verbatimSymlinks: true });

@@ -34,7 +34,7 @@ module.exports = async function afterSign(context) {
     'Contents',
     'Library',
     'SystemExtensions',
-    'WebcamoExtension.systemextension',
+    'com.webcamo.desktop.camera-extension.systemextension',
   );
 
   // If the CMIO extension is embedded and a Developer ID identity is supplied, ensure the

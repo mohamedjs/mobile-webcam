@@ -156,8 +156,8 @@ jobs:
       - name: Build the extension and the activator
         run: |
           macos/build.sh
-          lipo -info macos/out/activator.node macos/out/WebcamoExtension.systemextension/Contents/MacOS/WebcamoExtension
-          codesign -d --entitlements - macos/out/WebcamoExtension.systemextension
+          lipo -info macos/out/activator.node macos/out/com.webcamo.desktop.camera-extension.systemextension/Contents/MacOS/WebcamoExtension
+          codesign -d --entitlements - macos/out/com.webcamo.desktop.camera-extension.systemextension
       - name: Extension code against the frame feed
         run: node macos/test/camera-e2e.mjs
       - name: Package the app
