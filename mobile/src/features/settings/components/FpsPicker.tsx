@@ -3,7 +3,7 @@ import { Pill } from '@/shared/ui';
 import { space } from '@/shared/theme/tokens';
 import { useSettingsStore } from '../store/settingsStore';
 
-const CHOICES = [24, 30, 60];
+const CHOICES = [24, 30, 60, 120];
 
 export function FpsPicker() {
   const settings = useSettingsStore((s) => s.settings);
@@ -14,7 +14,7 @@ export function FpsPicker() {
   const mode = caps.resolutions.find(
     (r) => r.width === settings.resolution.width && r.height === settings.resolution.height,
   );
-  const ceiling = mode?.maxFps ?? 60;
+  const ceiling = mode?.maxFps ?? 30;
 
   return (
     <View style={styles.row}>

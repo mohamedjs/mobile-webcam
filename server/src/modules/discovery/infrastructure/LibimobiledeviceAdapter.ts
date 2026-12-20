@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { tool } from '../../../kernel/platform/tools.js';
 import { promisify } from 'node:util';
 import type { Device, DevicePort } from '../domain/Device.js';
 
@@ -12,7 +13,7 @@ const run = promisify(execFile);
 export class LibimobiledeviceAdapter implements DevicePort {
   async list(): Promise<string[]> {
     try {
-      const { stdout } = await run('idevice_id', ['-l'], { timeout: 5000 });
+      const { stdout } = await run(tool('idevice_id'), ['-l'], { timeout: 5000 });
       return stdout.split('\n').map((l) => l.trim()).filter(Boolean);
     } catch {
       // No daemon or no device is a normal empty result, not an error.
@@ -23,7 +24,7 @@ export class LibimobiledeviceAdapter implements DevicePort {
   async describe(udid: string): Promise<Device> {
     const key = async (k: string, fallback: string): Promise<string> => {
       try {
-        const { stdout } = await run('ideviceinfo', ['-u', udid, '-k', k], { timeout: 5000 });
+        const { stdout } = await run(tool('ideviceinfo'), ['-u', udid, '-k', k], { timeout: 5000 });
         return stdout.trim() || fallback;
       } catch {
         return fallback;

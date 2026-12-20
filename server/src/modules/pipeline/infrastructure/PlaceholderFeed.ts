@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ManagedProcess } from '../../../kernel/process/ManagedProcess.js';
+import { tool } from '../../../kernel/platform/tools.js';
 import type { Logger } from '../../../kernel/logging/logger.js';
 import { buildPlaceholderArgs } from '../domain/FfmpegArgs.js';
 
@@ -30,7 +31,7 @@ export class PlaceholderFeed {
     this.#log.info({ device: opts.videoDevice }, 'starting placeholder');
     this.#proc = new ManagedProcess({
       name: 'ffmpeg-placeholder',
-      command: 'ffmpeg',
+      command: tool('ffmpeg'),
       args: buildPlaceholderArgs(opts),
       log: this.#log,
       restart: { maxFailures: 3, windowMs: 30_000 },
@@ -45,7 +46,8 @@ export class PlaceholderFeed {
       this.#proc = null;
       this.#log.info('placeholder stopped');
     }
-    // Clean up any orphaned placeholder ffmpeg from a previously killed server instance
-    await run('pkill', ['-9', '-f', 'ffmpeg.*smptebars']).catch(() => {});
+    // Clean up any orphaned placeholder ffmpeg from a previously killed server
+    // instance. Linux only: the other systems have no placeholder process.
+    if (process.platform === 'linux') await run('pkill', ['-9', '-f', 'ffmpeg.*smptebars']).catch(() => {});
   }
 }

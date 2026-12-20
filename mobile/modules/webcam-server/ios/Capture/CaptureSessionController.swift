@@ -2,7 +2,7 @@ import AVFoundation
 import UIKit
 
 protocol CaptureSessionControllerDelegate: AnyObject {
-  func capture(_ c: CaptureSessionController, didProduceSegment data: Data, isInit: Bool)
+  func capture(_ c: CaptureSessionController, didProduceSegment data: Data, isInit: Bool, isKey: Bool)
   func capture(_ c: CaptureSessionController, didProduceJPEG data: Data)
   func capture(_ c: CaptureSessionController, didFail error: Error)
 }
@@ -10,24 +10,21 @@ protocol CaptureSessionControllerDelegate: AnyObject {
 /// Owns AVCaptureSession outright.
 ///
 /// react-native-vision-camera is deliberately not used: this needs
-/// session-level control (Cinematic on the device input, specific lenses, an
-/// AVAssetWriter bolted to the outputs), and two AVCaptureSessions contending
+/// session-level control (specific lenses, formats, our own encoder on the
+/// outputs), and two AVCaptureSessions contending
 /// for one camera fail at runtime. Frames never enter JavaScript. docs/01 §4.
 final class CaptureSessionController: NSObject {
   weak var delegate: CaptureSessionControllerDelegate?
 
   let session = AVCaptureSession()
   private let videoQueue = DispatchQueue(label: "webcam.capture.video")
-  private let audioQueue = DispatchQueue(label: "webcam.capture.audio")
   private let configQueue = DispatchQueue(label: "webcam.capture.config")
 
   private var deviceInput: AVCaptureDeviceInput?
-  private var audioInput: AVCaptureDeviceInput?
   // NOTE: the members below are intentionally internal, not private.
   // CaptureSessionController+Delegates.swift extends this type from ANOTHER
   // file, and Swift's `private` (and `fileprivate`) never cross a file boundary.
   var videoOutput: AVCaptureVideoDataOutput?
-  private var audioOutput: AVCaptureAudioDataOutput?
   var depthOutput: AVCaptureDepthDataOutput?
   private var synchronizer: AVCaptureDataOutputSynchronizer?
 
@@ -98,21 +95,22 @@ final class CaptureSessionController: NSObject {
   /// Called with (reason, recovered). Wired to a JS event by the module.
   var onInterruption: ((String, Bool) -> Void)?
 
-  /// Called right before the asset writer is rebuilt on its own (recovery),
+  /// Called right before the encoder is rebuilt on its own (recovery),
   /// so the server can drop clients that hold the old init segment.
   var onWillRestart: (() -> Void)?
 
-  /// Rebuild the asset writer after it failed, keeping the session running.
+  /// Rebuild the encoder after it failed, keeping the session running. The short
+  /// wait stops a permanently broken encoder from being rebuilt on every frame.
   func recoverWriter(after error: Error) {
-    configQueue.async { [weak self] in
+    configQueue.asyncAfter(deadline: .now() + 0.3) { [weak self] in
       guard let self, self.running, self.activeProfile == "fmp4" else { return }
       self.onWillRestart?()
       do {
         try self.startWriterLocked()
-        Log.info("asset writer rebuilt")
+        Log.info("encoder rebuilt")
         self.onInterruption?("encoder restarted", true)
       } catch {
-        Log.error("could not rebuild the asset writer: \(error.localizedDescription)")
+        Log.error("could not rebuild the encoder: \(error.localizedDescription)")
         self.delegate?.capture(self, didFail: error)
       }
     }
@@ -142,7 +140,7 @@ final class CaptureSessionController: NSObject {
 
   private static func describeInterruption(_ raw: Int) -> String {
     switch raw {
-    case 1: return "another app is using audio"
+    case 1: return "interrupted by a system session"
     case 2: return "another app is using the camera"
     case 3: return "the app was backgrounded"
     case 4: return "multiple foreground apps"
@@ -157,7 +155,7 @@ final class CaptureSessionController: NSObject {
   /// session underneath us (thermal pressure, backgrounding, another app taking
   /// the camera). /health reported "capturing" while the camera was dead.
   ///
-  /// For fMP4 the writer must be healthy too: a failed AVAssetWriter produces
+  /// For fMP4 the writer must be healthy too: a failed encoder produces
   /// nothing while the session keeps running.
   var isRunning: Bool {
     configQueue.sync {
@@ -203,7 +201,6 @@ final class CaptureSessionController: NSObject {
       "cinematic": cinematic,
       "stabilization": stabilization,
       "hdr": active?.activeFormat.isVideoHDRSupported ?? false,
-      "audio": ["sampleRates": [44100, 48000], "maxChannels": 2],
     ]
   }
 
@@ -280,26 +277,7 @@ final class CaptureSessionController: NSObject {
       } else if connection.isVideoOrientationSupported {
         connection.videoOrientation = .landscapeRight
       }
-      if connection.isVideoStabilizationSupported {
-        connection.preferredVideoStabilizationMode =
-          settings.stabilization == "off" ? .off
-          : settings.stabilization == "cinematic" ? .cinematic : .standard
-      }
-    }
-
-    if settings.audio.enabled,
-       let mic = AVCaptureDevice.default(for: .audio) {
-      let micInput = try AVCaptureDeviceInput(device: mic)
-      if session.canAddInput(micInput) {
-        session.addInput(micInput)
-        audioInput = micInput
-      }
-      let audio = AVCaptureAudioDataOutput()
-      audio.setSampleBufferDelegate(self, queue: audioQueue)
-      if session.canAddOutput(audio) {
-        session.addOutput(audio)
-        audioOutput = audio
-      }
+      applyStabilizationLocked(connection)
     }
 
     // Tier 2 blur needs depth alongside video, time-aligned.
@@ -367,14 +345,23 @@ final class CaptureSessionController: NSObject {
     }
   }
 
+  private func applyStabilizationLocked(_ connection: AVCaptureConnection) {
+    guard connection.isVideoStabilizationSupported else { return }
+    let mode: AVCaptureVideoStabilizationMode =
+      settings.stabilization == "off" ? .off
+      : settings.stabilization == "cinematic" ? .cinematic : .standard
+    // Setting it again, even to the same value, can glitch the picture.
+    if connection.preferredVideoStabilizationMode != mode {
+      connection.preferredVideoStabilizationMode = mode
+    }
+  }
+
   private func startWriterLocked() throws {
     try writer.start(
       width: settings.resolution.width,
       height: settings.resolution.height,
       fps: settings.fps,
-      bitrate: settings.bitrate,
-      audio: settings.audio.enabled ? settings.audio : nil,
-      transform: .identity)
+      bitrate: settings.bitrate)
   }
 
   // MARK: - Live updates
@@ -386,9 +373,9 @@ final class CaptureSessionController: NSObject {
       settings = next
       guard let device = deviceInput?.device else { return }
       try? applyDeviceSettingsLocked(device: device)
-      if let connection = videoOutput?.connection(with: .video),
-         connection.isVideoMirroringSupported {
-        connection.isVideoMirrored = next.mirror
+      if let connection = videoOutput?.connection(with: .video) {
+        if connection.isVideoMirroringSupported { connection.isVideoMirrored = next.mirror }
+        applyStabilizationLocked(connection)
       }
     }
   }
@@ -412,6 +399,8 @@ final class CaptureSessionController: NSObject {
   }
 
   var initializationSegment: Data? { writer.initializationSegment }
+
+  func requestKeyFrame() { writer.requestKeyFrame() }
 
   enum CaptureError: LocalizedError {
     case noCamera, cannotAddInput, cannotAddOutput

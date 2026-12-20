@@ -79,9 +79,14 @@ export class TelemetryModule {
     this.#lastBytes = bytes;
     const bitrate = bytes > 0 ? Math.round((delta * 8 * 1000) / SAMPLE_MS) : ff.bitrateKbits * 1000;
 
+    const measured = this.#pipeline.measured;
     const sample: MetricsSample = {
       at: Date.now(),
-      fps: ff.fps,
+      // ffmpeg's own number is an average since it started, so a change took
+      // minutes to show. Use what arrived in the last two seconds.
+      fps: measured?.fps ?? ff.fps,
+      input: measured ? { width: measured.width, height: measured.height } : null,
+      output: this.#pipeline.outputSize,
       bitrate,
       droppedFrames: ff.droppedFrames,
       droppedSegments,

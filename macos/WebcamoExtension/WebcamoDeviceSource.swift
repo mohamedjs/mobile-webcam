@@ -1,284 +1,141 @@
-import AVFoundation
 import CoreMediaIO
 import Foundation
 import os.log
 
-let extLog = OSLog(subsystem: "com.mobilewebcam.app.extension", category: "camera")
+let extLog = OSLog(subsystem: "com.webcamo.desktop.camera-extension", category: "camera")
 
-/// The virtual camera macOS publishes to Meet, Zoom, OBS and anything else
-/// that enumerates cameras.
+/// The camera that macOS shows to Meet, Zoom, OBS and every other program.
 ///
-/// A CoreMediaIO extension runs in its own process, launched on demand by the
-/// system inside the *client* app's context. It pulls MJPEG frames straight
-/// from the phone over the USB tunnel (127.0.0.1:8080) and republishes them as
-/// a camera stream. MJPEG rather than fMP4 deliberately: a JPEG becomes a
-/// CVPixelBuffer in a few lines, whereas fMP4 would mean parsing avcC boxes and
-/// driving VideoToolbox inside a sandboxed extension.
+/// Pictures come from the desktop app over loopback (docs/design/106-frame-feed.md),
+/// never from the phone: the phone serves one client, and the look is applied on
+/// the desktop.
 final class WebcamoDeviceSource: NSObject, CMIOExtensionDeviceSource {
+  // Fixed, so programs remember the choice after a restart.
+  private static let deviceID = UUID(uuidString: "6E0E5B0B-2C0D-4B53-9B5E-6B1E2E6F9C11")!
 
   private(set) var device: CMIOExtensionDevice!
-  private var streamSource: WebcamoStreamSource!
+  private(set) var streamSource: WebcamoStreamSource!
 
-  private let reader = MJPEGReader()
-  private let width = 1920
-  private let height = 1080
-  private let frameRate = 30
-
-  private var pixelBufferPool: CVPixelBufferPool?
-  private var formatDescription: CMFormatDescription?
-  private var sequenceNumber: UInt64 = 0
-  private var timescale: CMTimeScale { 600 }
-
-  /// Frames are only pulled while something is actually looking at the camera.
-  private var activeClients = 0
-
-  init(localizedName: String) {
+  init(localizedName: String) throws {
     super.init()
-
-    let deviceID = UUID()
     device = CMIOExtensionDevice(
-      localizedName: localizedName,
-      deviceID: deviceID,
-      legacyDeviceID: deviceID.uuidString,
-      source: self
-    )
-
-    guard let format = makeFormatDescription() else {
-      os_log("failed to create format description", log: extLog, type: .error)
-      return
-    }
-    formatDescription = format
-    makePixelBufferPool()
-
-    let videoFormat = CMIOExtensionStreamFormat(
-      formatDescription: format,
-      maxFrameDuration: CMTime(value: 1, timescale: CMTimeScale(frameRate)),
-      minFrameDuration: CMTime(value: 1, timescale: CMTimeScale(frameRate)),
-      validFrameDurations: nil
-    )
-
-    streamSource = WebcamoStreamSource(
-      localizedName: "webcamo.video",
-      streamID: UUID(),
-      streamFormat: videoFormat,
-      device: device
-    )
-    streamSource.onStart = { [weak self] in self?.startPulling() }
-    streamSource.onStop = { [weak self] in self?.stopPulling() }
-
-    do {
-      try device.addStream(streamSource.stream)
-    } catch {
-      os_log("addStream failed: %{public}@", log: extLog, type: .error, error.localizedDescription)
-    }
+      localizedName: localizedName, deviceID: Self.deviceID, legacyDeviceID: nil, source: self)
+    streamSource = WebcamoStreamSource(localizedName: "Webcamo video")
+    try device.addStream(streamSource.stream)
   }
 
-  var availableProperties: Set<CMIOExtensionProperty> {
-    [.deviceTransportType, .deviceModel]
-  }
+  var availableProperties: Set<CMIOExtensionProperty> { [.deviceTransportType, .deviceModel] }
 
-  func deviceProperties(
-    forProperties properties: Set<CMIOExtensionProperty>
-  ) throws -> CMIOExtensionDeviceProperties {
+  func deviceProperties(forProperties properties: Set<CMIOExtensionProperty>) throws -> CMIOExtensionDeviceProperties {
     let props = CMIOExtensionDeviceProperties(dictionary: [:])
     if properties.contains(.deviceTransportType) {
-      // 'virt' — the four-char transport code for a virtual device. The
-      // kIOAudioDeviceTransportTypeVirtual constant lives in a Kernel-only
-      // header that is not importable here.
-      props.transportType = 0x76697274
+      props.transportType = 0x76697274  // 'virt'; the named constant is Kernel-only
     }
-    if properties.contains(.deviceModel) {
-      props.model = "webcamo virtual camera"
-    }
+    if properties.contains(.deviceModel) { props.model = "Webcamo" }
     return props
   }
 
-  func setDeviceProperties(_ deviceProperties: CMIOExtensionDeviceProperties) throws {
-    // No writable device properties.
-  }
-
-  // MARK: - Frame production
-
-  private func makeFormatDescription() -> CMFormatDescription? {
-    var format: CMFormatDescription?
-    CMVideoFormatDescriptionCreate(
-      allocator: kCFAllocatorDefault,
-      codecType: kCVPixelFormatType_32BGRA,
-      width: Int32(width),
-      height: Int32(height),
-      extensions: nil,
-      formatDescriptionOut: &format
-    )
-    return format
-  }
-
-  private func makePixelBufferPool() {
-    let attributes: [String: Any] = [
-      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-      kCVPixelBufferWidthKey as String: width,
-      kCVPixelBufferHeightKey as String: height,
-      kCVPixelBufferIOSurfacePropertiesKey as String: [:],
-    ]
-    CVPixelBufferPoolCreate(
-      kCFAllocatorDefault,
-      nil,
-      attributes as CFDictionary,
-      &pixelBufferPool
-    )
-  }
-
-  private func startPulling() {
-    activeClients += 1
-    guard activeClients == 1 else { return }
-
-    os_log("stream start — connecting to phone", log: extLog, type: .info)
-    reader.onFrame = { [weak self] image in
-      self?.publish(image)
-    }
-    reader.start()
-  }
-
-  private func stopPulling() {
-    activeClients = max(0, activeClients - 1)
-    guard activeClients == 0 else { return }
-
-    os_log("stream stop", log: extLog, type: .info)
-    reader.stop()
-  }
-
-  /// Draws a decoded frame into a pooled buffer and hands it to the stream.
-  private func publish(_ image: CGImage) {
-    guard let pool = pixelBufferPool, let formatDescription else { return }
-
-    var pixelBuffer: CVPixelBuffer?
-    guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pixelBuffer) == kCVReturnSuccess,
-          let buffer = pixelBuffer else { return }
-
-    CVPixelBufferLockBaseAddress(buffer, [])
-    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-
-    guard let base = CVPixelBufferGetBaseAddress(buffer),
-          let context = CGContext(
-            data: base,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
-              | CGBitmapInfo.byteOrder32Little.rawValue
-          ) else { return }
-
-    // Aspect-fill into the fixed 1080p frame so a portrait phone or a
-    // different capture resolution never distorts.
-    let target = CGRect(x: 0, y: 0, width: width, height: height)
-    context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
-    context.fill(target)
-
-    let scale = max(target.width / CGFloat(image.width), target.height / CGFloat(image.height))
-    let drawn = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
-    context.draw(image, in: CGRect(
-      x: (target.width - drawn.width) / 2,
-      y: (target.height - drawn.height) / 2,
-      width: drawn.width,
-      height: drawn.height
-    ))
-
-    var timing = CMSampleTimingInfo(
-      duration: CMTime(value: 1, timescale: CMTimeScale(frameRate)),
-      presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
-      decodeTimeStamp: .invalid
-    )
-
-    var sampleBuffer: CMSampleBuffer?
-    let status = CMSampleBufferCreateForImageBuffer(
-      allocator: kCFAllocatorDefault,
-      imageBuffer: buffer,
-      dataReady: true,
-      makeDataReadyCallback: nil,
-      refcon: nil,
-      formatDescription: formatDescription,
-      sampleTiming: &timing,
-      sampleBufferOut: &sampleBuffer
-    )
-
-    guard status == noErr, let sample = sampleBuffer else { return }
-
-    sequenceNumber &+= 1
-    streamSource.stream.send(
-      sample,
-      discontinuity: [],
-      hostTimeInNanoseconds: UInt64(timing.presentationTimeStamp.seconds * Double(NSEC_PER_SEC))
-    )
-  }
+  func setDeviceProperties(_ deviceProperties: CMIOExtensionDeviceProperties) throws {}
 }
 
-/// The single video stream the device publishes.
+/// The video stream: every size and rate a phone can have. The program picks,
+/// the feed reader scales and paces.
 final class WebcamoStreamSource: NSObject, CMIOExtensionStreamSource {
+  private static let streamID = UUID(uuidString: "0B7C0F52-5A35-4B1B-8C0A-1F4C6B7B2D22")!
+  static let sizes: [(width: Int32, height: Int32)] = [(1920, 1080), (1280, 720), (3840, 2160), (640, 360)]
+  static let rates: [Int32] = [24, 30, 60, 120]
 
   private(set) var stream: CMIOExtensionStream!
-  private let device: CMIOExtensionDevice
-  private let format: CMIOExtensionStreamFormat
+  let formats: [CMIOExtensionStreamFormat]
 
-  var onStart: (() -> Void)?
-  var onStop: (() -> Void)?
+  private let lock = NSLock()
+  private var index = 0
+  private var fps: Int32 = 30
+  private var clients = 0
+  private var pump: FramePump?
+  /// Tests count frames here: a real stream only takes them inside the extension process.
+  var deliver: ((CMSampleBuffer) -> Void)?
 
-  init(
-    localizedName: String,
-    streamID: UUID,
-    streamFormat: CMIOExtensionStreamFormat,
-    device: CMIOExtensionDevice
-  ) {
-    self.device = device
-    self.format = streamFormat
-    super.init()
-
-    stream = CMIOExtensionStream(
-      localizedName: localizedName,
-      streamID: streamID,
-      direction: .source,
-      clockType: .hostTime,
-      source: self
-    )
-  }
-
-  var formats: [CMIOExtensionStreamFormat] { [format] }
-
-  var activeFormatIndex: Int = 0 {
-    didSet {
-      if activeFormatIndex != 0 {
-        os_log("invalid format index %{public}d", log: extLog, type: .error, activeFormatIndex)
+  init(localizedName: String) {
+    let durations = Self.rates.map { CMTime(value: 1, timescale: $0) }
+    formats = Self.sizes.compactMap { size in
+      FramePump.makeFormat(width: size.width, height: size.height).map {
+        CMIOExtensionStreamFormat(
+          formatDescription: $0, maxFrameDuration: durations.first!, minFrameDuration: durations.last!,
+          validFrameDurations: durations)
       }
     }
+    super.init()
+    stream = CMIOExtensionStream(
+      localizedName: localizedName, streamID: Self.streamID, direction: .source, clockType: .hostTime, source: self)
+
+    // Programs without a preference get what the dashboard is set to.
+    var now = wcf_info()
+    if wcf_query(UInt16(WCF_DEFAULT_PORT), 300, &now) == 1 {
+      index = Self.sizes.firstIndex { $0.width == now.width && $0.height == now.height } ?? 0
+      fps = Self.nearestRate(Double(now.fps))
+    }
   }
 
-  var availableProperties: Set<CMIOExtensionProperty> {
-    [.streamActiveFormatIndex, .streamFrameDuration]
+  static func nearestRate(_ value: Double) -> Int32 {
+    rates.min { abs(Double($0) - value) < abs(Double($1) - value) }!
   }
 
-  func streamProperties(
-    forProperties properties: Set<CMIOExtensionProperty>
-  ) throws -> CMIOExtensionStreamProperties {
+  var availableProperties: Set<CMIOExtensionProperty> { [.streamActiveFormatIndex, .streamFrameDuration] }
+
+  func streamProperties(forProperties properties: Set<CMIOExtensionProperty>) throws -> CMIOExtensionStreamProperties {
+    lock.lock()
+    defer { lock.unlock() }
     let props = CMIOExtensionStreamProperties(dictionary: [:])
-    if properties.contains(.streamActiveFormatIndex) {
-      props.activeFormatIndex = 0
-    }
-    if properties.contains(.streamFrameDuration) {
-      props.frameDuration = CMTime(value: 1, timescale: 30)
-    }
+    if properties.contains(.streamActiveFormatIndex) { props.activeFormatIndex = index }
+    if properties.contains(.streamFrameDuration) { props.frameDuration = CMTime(value: 1, timescale: fps) }
     return props
   }
 
   func setStreamProperties(_ streamProperties: CMIOExtensionStreamProperties) throws {
-    if let index = streamProperties.activeFormatIndex {
-      activeFormatIndex = index
+    lock.lock()
+    defer { lock.unlock() }
+    let before = (index, fps)
+    if let wanted = streamProperties.activeFormatIndex, formats.indices.contains(wanted) { index = wanted }
+    if let duration = streamProperties.frameDuration, duration.isValid, duration.seconds > 0 {
+      fps = Self.nearestRate(1 / duration.seconds)
+    }
+    if before != (index, fps), clients > 0 { restart() }
+  }
+
+  func authorizedToStartStream(for client: CMIOExtensionClient) -> Bool { true }
+
+  func startStream() throws {
+    lock.lock()
+    defer { lock.unlock() }
+    clients += 1
+    if clients == 1 { restart() }
+  }
+
+  func stopStream() throws {
+    lock.lock()
+    defer { lock.unlock() }
+    clients = max(0, clients - 1)
+    if clients == 0 {
+      pump?.stop()
+      pump = nil
     }
   }
 
-  /// macOS asks before letting a client attach; nothing here is restricted.
-  func authorizedToStartStream(for client: CMIOExtensionClient) -> Bool { true }
-
-  func startStream() throws { onStart?() }
-
-  func stopStream() throws { onStop?() }
+  /// Called with the lock held.
+  private func restart() {
+    pump?.stop()
+    let size = Self.sizes[index]
+    os_log("stream %{public}dx%{public}d at %{public}d", log: extLog, type: .info, size.width, size.height, fps)
+    let stream = self.stream!
+    let deliver = self.deliver
+    pump = FramePump(mode: CameraMode(width: size.width, height: size.height, fps: fps)) { sample in
+      if let deliver { return deliver(sample) }
+      let time = CMSampleBufferGetPresentationTimeStamp(sample)
+      stream.send(
+        sample, discontinuity: [],
+        hostTimeInNanoseconds: UInt64(CMTimeConvertScale(time, timescale: 1_000_000_000, method: .default).value))
+    }
+    if pump == nil { os_log("could not start the frame pump", log: extLog, type: .error) }
+  }
 }

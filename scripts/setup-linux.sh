@@ -6,7 +6,6 @@ set -euo pipefail
 VIDEO_NR="${MW_VIDEO_NR:-9}"
 VIDEO_DEV="/dev/video${VIDEO_NR}"
 VIDEO_LABEL="${MW_VIDEO_LABEL:-Mobile Webcam}"
-SINK="${MW_AUDIO_SINK:-mobile_webcam_mic}"
 MODPROBE_CONF=/etc/modprobe.d/mobile-webcam.conf
 MODULES_CONF=/etc/modules-load.d/mobile-webcam.conf
 ASSUME_YES="${MW_YES:-0}"
@@ -28,7 +27,6 @@ command -v iproxy            >/dev/null || MISSING+=(libusbmuxd-tools)
 command -v ffmpeg            >/dev/null || MISSING+=(ffmpeg)
 command -v idevice_id        >/dev/null || MISSING+=(libimobiledevice-utils)
 command -v v4l2loopback-ctl  >/dev/null || MISSING+=(v4l2loopback-utils)
-command -v pactl             >/dev/null || MISSING+=(pipewire-utils)
 modinfo v4l2loopback         >/dev/null 2>&1 || MISSING+=(v4l2loopback-dkms)
 
 if [ "${#MISSING[@]}" -gt 0 ]; then
@@ -68,29 +66,7 @@ else
   fi
 fi
 
-# 4 — pin caps ----------------------------------------------------------------
-# Without this, exclusive_caps=1 leaves the device capture-only after the first
-# producer exits and the next ffmpeg run cannot open it. docs/06 §2.3.
-if [ -e "$VIDEO_DEV" ]; then
-  say "Pinning caps on $VIDEO_DEV (YUYV 1920x1080@30)"
-  v4l2loopback-ctl set-caps "YUYV:1920x1080@30" "$VIDEO_DEV" 2>/dev/null \
-    || warn "set-caps failed — will retry at stream start"
-fi
-
-# 5 — audio sink --------------------------------------------------------------
-SINKS="$(pactl list short sinks 2>/dev/null || true)"
-if grep -q "$SINK" <<<"$SINKS"; then
-  say "PipeWire sink \"$SINK\" already loaded"
-else
-  say "Creating PipeWire sink \"$SINK\""
-  ID="$(pactl load-module module-null-sink \
-        sink_name="$SINK" \
-        sink_properties=device.description="Mobile_Webcam_Mic")"
-  say "Loaded as module $ID"
-  warn "This sink is not persistent across reboots; the service recreates it at startup"
-fi
-
-# 6 — video group -------------------------------------------------------------
+# 4 — video group -------------------------------------------------------------
 GROUPS_LIST="$(id -nG "$USER")"
 if grep -qx video <<<"${GROUPS_LIST// /$'\n'}"; then
   say "$USER is in the video group"
@@ -102,7 +78,7 @@ else
   fi
 fi
 
-# 7 — device ------------------------------------------------------------------
+# 5 — device ------------------------------------------------------------------
 DEVICES="$(idevice_id -l 2>/dev/null || true)"
 if [ -n "$DEVICES" ]; then
   say "iPhone paired: $(head -1 <<<"$DEVICES")"

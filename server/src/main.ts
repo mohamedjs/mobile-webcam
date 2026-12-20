@@ -1,10 +1,13 @@
 import { execFile } from 'node:child_process';
+import { adb, stopAdb } from './kernel/platform/adb.js';
+import { tool } from './kernel/platform/tools.js';
 import { promisify } from 'node:util';
 import http from 'node:http';
 import { createLogger } from './kernel/logging/logger.js';
 import { ConfigModule } from './modules/config/index.js';
 import { EventBus } from './kernel/events/EventBus.js';
 import { buildApp } from './composition-root.js';
+import { findVcamCtl } from './modules/video-device/infrastructure/WindowsCamera.js';
 import { NativeWindowLauncher } from './modules/window/infrastructure/NativeWindowLauncher.js';
 
 const run = promisify(execFile);
@@ -45,7 +48,7 @@ async function runDoctor(controlPort: number): Promise<void> {
 
   // 1. ffmpeg
   try {
-    await run('ffmpeg', ['-version'], { timeout: 3000 });
+    await run(tool('ffmpeg'), ['-version'], { timeout: 3000 });
     ok('ffmpeg installed');
   } catch {
     bad('ffmpeg not found', 'Install ffmpeg (apt install ffmpeg / brew install ffmpeg / choco install ffmpeg)');
@@ -61,13 +64,13 @@ async function runDoctor(controlPort: number): Promise<void> {
 
   // 3. Android adb
   try {
-    await run('adb', ['version'], { timeout: 3000 });
+    await adb(['version'], 3000);
     ok('adb installed (Android USB tunnel)');
   } catch {
     info('adb not found (optional if only using iOS: apt install adb / brew install android-platform-tools)');
   }
 
-  // 4. Platform virtual camera & audio
+  // 4. Platform virtual camera
   if (process.platform === 'linux') {
     try {
       const { stdout } = await run('lsmod', [], { timeout: 3000 });
@@ -79,21 +82,20 @@ async function runDoctor(controlPort: number): Promise<void> {
     } catch {
       bad('Could not inspect kernel modules', 'Ensure /proc/modules is readable');
     }
-
-    try {
-      const { stdout } = await run('pactl', ['list', 'short', 'sinks'], { timeout: 3000 });
-      if (stdout.includes('mobile_webcam')) {
-        ok('PipeWire null sink "mobile_webcam_mic" present');
-      } else {
-        info('PipeWire null sink will be auto-created at server launch');
-      }
-    } catch {
-      bad('pactl not working', 'Ensure PipeWire / PulseAudio is running: pactl info');
-    }
   } else if (process.platform === 'darwin') {
-    info('macOS virtual camera: OBS Virtual Camera or WebcamoExtension supported');
+    info('macOS camera: open Webcamo from /Applications and allow the camera extension');
   } else if (process.platform === 'win32') {
-    info('Windows virtual camera: OBS Virtual Camera or DirectShow supported');
+    const ctl = findVcamCtl();
+    if (!ctl) {
+      bad('Webcamo camera driver not found', 'Install Webcamo again');
+    } else {
+      try {
+        await run(ctl, ['--check'], { timeout: 10_000 });
+        ok('Webcamo camera driver installed');
+      } catch (e) {
+        bad('Webcamo camera driver cannot start', String((e as { stderr?: string }).stderr || e).trim());
+      }
+    }
   }
 
   // 5. Desktop window browser
@@ -132,7 +134,7 @@ async function main(): Promise<void> {
 
 Commands:
   run        Start the daemon and open the control window (default)
-  doctor     Check the host for iproxy, adb, ffmpeg, video and audio devices
+  doctor     Check the host for iproxy, adb, ffmpeg and the virtual camera device
 
 Options:
   --no-window, --headless   Start without opening the desktop window
@@ -179,37 +181,43 @@ Options:
   const app = buildApp(configModule, config, log);
 
   log.info(
-    { video: app.video.path, sink: app.audio.sinkName, control: config.controlPort },
+    { video: app.video.path, control: config.controlPort },
     'mobile_webcam starting',
   );
 
-  // Create virtual devices BEFORE anything can consume them. Chrome enumerates
-  // devices at page load, so they must exist before the user opens a tab.
+  // Create virtual camera device BEFORE anything can consume it. Chrome enumerates
+  // devices at page load, so it must exist before the user opens a tab.
   if (!config.directMode) {
     try {
       await app.video.ensure();
     } catch (e) {
       log.error({ err: e }, 'video device unavailable — run: npm run setup:linux');
     }
-    try {
-      await app.audio.ensure();
-    } catch (e) {
-      log.error({ err: e }, 'audio sink unavailable — is PipeWire running?');
-    }
   }
 
+  await app.licensing.start();
   await app.api.start(config.controlPort);
   app.telemetry.start();
   app.discovery.start();
 
   // Reverse of startup order.
   app.shutdown.register('api', () => app.api.stop());
+  app.shutdown.register('video', () => app.video.shutdown());
+  app.shutdown.register('adb', stopAdb);
+  app.shutdown.register('licensing', () => app.licensing.stop());
   app.shutdown.register('telemetry', () => app.telemetry.stop());
   app.shutdown.register('discovery', () => app.discovery.stop());
   app.shutdown.register('pipeline', () => app.pipeline.shutdown());
   app.shutdown.register('tunnel', () => app.tunnel.close('shutdown'));
-  app.shutdown.register('audio', () => app.audio.release());
   app.shutdown.install();
+  // Windows has no SIGTERM, so the desktop shell closes our stdin instead. It
+  // also closes when the shell crashes; without this ffmpeg and the tunnels
+  // would stay behind.
+  if (process.env.WEBCAMO_EXIT_ON_STDIN_CLOSE === '1') {
+    process.stdin.on('end', () => void app.shutdown.shutdown('stdin closed').then(() => process.exit(0)));
+    process.stdin.on('error', () => {});
+    process.stdin.resume();
+  }
 
   log.info(`control UI: ${controlUrl}`);
 

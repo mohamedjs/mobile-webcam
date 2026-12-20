@@ -11,6 +11,8 @@ interface SettingsState {
   hydrated: boolean;
 
   hydrate: () => Promise<void>;
+  /** Pick up changes made outside this screen (the desktop). */
+  sync: () => Promise<void>;
   patch: (p: SettingsPatch) => Promise<void>;
   clearError: () => void;
 }
@@ -44,12 +46,30 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
   },
 
+  sync: async () => {
+    // A change made here is in flight: its own answer is the newer one.
+    if (!get().hydrated || Object.keys(get().pending).length > 0) return;
+    try {
+      const next = await WebcamServer.getSettings();
+      const current = get().settings;
+      if (Object.keys(get().pending).length > 0) return;
+      if (JSON.stringify(next) === JSON.stringify(current)) return;
+      // Each lens has its own sizes and frame rates.
+      const capabilities = next.lens !== current?.lens
+        ? await WebcamServer.getCapabilities()
+        : get().capabilities;
+      set({ settings: next, capabilities });
+    } catch (e) {
+      log.warn('settings sync failed', e instanceof Error ? e.message : String(e));
+    }
+  },
+
   patch: async (p) => {
     set({ pending: { ...get().pending, ...p }, error: null });
     try {
       const settings = await WebcamServer.updateSettings(p);
-      // Cinematic changes what the device will accept — re-read capabilities.
-      const capabilities = p.cinematic?.enabled !== undefined
+      // Cinematic and the lens change what the device will accept.
+      const capabilities = p.cinematic?.enabled !== undefined || p.lens !== undefined
         ? await WebcamServer.getCapabilities()
         : get().capabilities;
       set({ settings, capabilities, pending: {} });

@@ -1,36 +1,28 @@
-import AVFoundation
+import Foundation
+import VideoToolbox
 
 enum EncoderSettings {
+  /// Frames inside the encoder at once. More means it is falling behind; new
+  /// frames are then skipped BEFORE encoding, which never damages the picture.
+  static let maxPendingFrames = 4
+
   /// H.264 rather than HEVC: ffmpeg and every browser decode it without a
   /// hardware-specific path, and the bitrate difference is irrelevant over USB.
-  static func video(width: Int, height: Int, fps: Int, bitrate: Int) -> [String: Any] {
-    [
-      AVVideoCodecKey: AVVideoCodecType.h264,
-      AVVideoWidthKey: width,
-      AVVideoHeightKey: height,
-      AVVideoCompressionPropertiesKey: [
-        AVVideoAverageBitRateKey: bitrate,
-        AVVideoExpectedSourceFrameRateKey: fps,
-        AVVideoMaxKeyFrameIntervalKey: fps,          // 1 s GOP: fast client join
-        AVVideoMaxKeyFrameIntervalDurationKey: 1.0,
-        AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-        AVVideoAllowFrameReorderingKey: false,       // B-frames add latency
-      ],
+  static func apply(to session: VTCompressionSession, fps: Int, bitrate: Int) {
+    let properties: [(CFString, CFTypeRef)] = [
+      (kVTCompressionPropertyKey_RealTime, kCFBooleanTrue),
+      (kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_High_AutoLevel),
+      (kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse),  // B-frames add latency
+      (kVTCompressionPropertyKey_ExpectedFrameRate, fps as CFNumber),
+      (kVTCompressionPropertyKey_AverageBitRate, bitrate as CFNumber),
+      // A new client asks for a keyframe, so this is only the safety net.
+      (kVTCompressionPropertyKey_MaxKeyFrameInterval, fps as CFNumber),
+      (kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 1 as CFNumber),
     ]
+    for (key, value) in properties {
+      let status = VTSessionSetProperty(session, key: key, value: value)
+      // Not every chip has every property; the encoder works without them.
+      if status != noErr { Log.warn("encoder property \(key) refused (\(status))") }
+    }
   }
-
-  static func audio(sampleRate: Int, channels: Int, bitrate: Int) -> [String: Any] {
-    [
-      AVFormatIDKey: kAudioFormatMPEG4AAC,
-      AVSampleRateKey: sampleRate,
-      AVNumberOfChannelsKey: channels,
-      AVEncoderBitRateKey: bitrate,
-    ]
-  }
-
-  /// 100 ms fragments. AVAssetWriter hands every fragment over XPC from the
-  /// system media daemon; at 22 ms (~45 a second) that daemon ran at ~73% CPU
-  /// and was the main reason the phone overheated. 100 ms keeps the added
-  /// latency small and cuts that traffic by more than four times.
-  static let segmentDuration = CMTime(value: 100, timescale: 1000)
 }

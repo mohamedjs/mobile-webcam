@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   shared-and-server:
     runs-on: ubuntu-latest
@@ -30,6 +34,8 @@ jobs:
 
       - name: Build & test desktop server
         run: |
+          npm run build --workspace=@mobile-webcam/licensing
+          npm run build --workspace=@mobile-webcam/license-server
           npm run build --workspace=@mobile-webcam/server
           npm test --workspace=@mobile-webcam/server
 
@@ -55,122 +61,21 @@ jobs:
         run: |
           npm ci
           npm run build --workspace=@mobile-webcam/shared
+          npm run build --workspace=@mobile-webcam/licensing
           npm run build --workspace=@mobile-webcam/server
           node server/dist/webcamo-bundle.cjs --version
           bash packaging/windows/build-win.sh 0.0.0-ci
 
-  mobile-app:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install mobile dependencies
-        working-directory: mobile
-        run: npm ci
-
-      - name: Typecheck mobile app (Expo SDK 58)
-        working-directory: mobile
-        run: npm run typecheck
-
-      - name: Evaluate Expo config
-        working-directory: mobile
-        run: npx expo config --type public
-
-      # Advisory: the version check compares against Expo's live registry, so it
-      # turns red whenever Expo publishes a patch. Bump with `npx expo install --fix`.
-      - name: Expo doctor
-        working-directory: mobile
-        continue-on-error: true
-        run: npx expo-doctor
-
-  # Compiles the Kotlin native module and the whole app. Until this job existed
-  # the Android code had never been built anywhere.
-  android-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Install mobile dependencies
-        working-directory: mobile
-        run: npm ci
-
-      - name: Generate native Android project
-        working-directory: mobile
-        run: npx expo prebuild --platform android --no-install
-
-      - name: Build release APK
-        working-directory: mobile/android
-        run: |
-          set -o pipefail
-          ./gradlew assembleRelease --no-daemon 2>&1 | tee gradle.log || {
-            # Surface compiler errors as annotations so they show without opening the log.
-            grep -E '^e: |error:|What went wrong|FAILURE' -A3 gradle.log | head -80 | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error::/'; echo
-            exit 1
-          }
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: webcamo-android-apk
-          path: mobile/android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-
-  # Compiles the Swift native module for the simulator, unsigned. Catches
-  # compiler errors without needing an Apple signing identity in CI.
-  ios-build:
-    # Expo SDK 58 needs a recent Xcode (verified with 26.6 on macos-26); the
-    # older default on macos-15 failed inside expo-modules-jsi with Swift
-    # concurrency errors.
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: List installed Xcode versions
-        run: ls -d /Applications/Xcode*.app | tr '\n' ' ' | sed 's/^/::notice::/'
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest
-      - run: xcodebuild -version | tr '\n' ' ' | sed 's/^/::notice::/'
-
-      - name: Install mobile dependencies
-        working-directory: mobile
-        run: npm ci
-
-      - name: Generate native iOS project (runs pod install)
-        working-directory: mobile
-        run: npx expo prebuild --platform ios
-
-      - name: Build for iOS Simulator (unsigned)
-        working-directory: mobile/ios
-        run: |
-          WORKSPACE=$(ls -d *.xcworkspace | head -1)
-          SCHEME="${WORKSPACE%.xcworkspace}"
-          set -o pipefail
-          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" \
-            -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1 || {
-            # Surface compiler errors as annotations so they show without opening the log.
-            grep -E 'error:|\*\* BUILD FAILED' xcodebuild.log | sort -u | head -80 | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error::/'; echo
-            tail -80 xcodebuild.log
-            exit 1
-          }
-
   # Desktop app (Electron) for every OS. Unsigned; the installers are uploaded
   # as build artifacts, not released.
+  tools:
+    uses: ./.github/workflows/tools.yml
+
   electron-app:
+    # Run after mac-camera so the two macOS desktop jobs do not compete for
+    # hosted macOS runner capacity at the same time.
+    needs: [tools, mac-camera]
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -178,6 +83,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      WEBCAMO_REQUIRE_TOOLS: '1'
+      WEBCAMO_REQUIRE_MAC_EXTENSION: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -188,10 +95,22 @@ jobs:
             package-lock.json
             desktop/package-lock.json
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tools-*
+          merge-multiple: true
+      - name: Unpack the bundled tools
+        shell: bash
+        run: mkdir -p desktop/tools && for t in tools-*.tar; do tar -C desktop/tools -xf "$t"; done
+
       - name: Build the server bundle
         run: |
           npm ci
           npm run build
+
+      - name: Build the macOS camera extension
+        if: runner.os == 'macOS'
+        run: macos/build.sh
 
       - name: Install the desktop app
         working-directory: desktop
@@ -203,10 +122,46 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: webcamo-desktop-${{ matrix.os }}
+          name: ${{ runner.os == 'macOS' && 'webcamo-macos-unsigned' || format('webcamo-desktop-{0}', matrix.os) }}
           if-no-files-found: error
           path: |
             desktop/release/*.AppImage
             desktop/release/*.deb
             desktop/release/*.exe
             desktop/release/*.dmg
+
+  # The camera extension's own code against the desktop's frames, and the whole
+  # unsigned app started on a Mac with an iPhone "plugged in".
+  mac-camera:
+    runs-on: macos-15
+    needs: tools
+    timeout-minutes: 30
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      WEBCAMO_REQUIRE_TOOLS: '1'
+      WEBCAMO_REQUIRE_MAC_EXTENSION: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: About this machine
+        run: sw_vers; csrutil status; xcodebuild -version; uname -m
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools-mac
+      - run: mkdir -p desktop/tools && tar -C desktop/tools -xf tools-mac.tar
+      - name: Build the server
+        run: npm ci && npm run build
+      - name: Build the extension and the activator
+        run: |
+          macos/build.sh
+          lipo -info macos/out/activator.node macos/out/WebcamoExtension.systemextension/Contents/MacOS/WebcamoExtension
+          codesign -d --entitlements - macos/out/WebcamoExtension.systemextension
+      - name: Extension code against the frame feed
+        run: node macos/test/camera-e2e.mjs
+      - name: Package the app
+        working-directory: desktop
+        run: npm ci && npm run dist -- --mac dir --publish never
+      - name: Start the app with a fake iPhone
+        run: packaging/ci/test-mac-app.sh

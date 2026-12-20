@@ -10,7 +10,7 @@ export interface ShutdownTask {
  * teardown mirrors startup.
  *
  * A failing task is logged and the remaining tasks still run — a stuck ffmpeg
- * must not prevent the audio sink from being unloaded.
+ * must not prevent the tunnel or HTTP server from shutting down cleanly.
  */
 export class ShutdownCoordinator {
   readonly #tasks: ShutdownTask[] = [];

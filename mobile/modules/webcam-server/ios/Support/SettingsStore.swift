@@ -28,13 +28,6 @@ struct LockableSettings: Codable, Equatable {
   var locked: Bool
 }
 
-struct AudioSettings: Codable, Equatable {
-  var enabled: Bool
-  var sampleRate: Int
-  var channels: Int
-  var bitrate: Int
-}
-
 struct Settings: Codable, Equatable {
   var lens: String
   var resolution: Resolution
@@ -52,7 +45,6 @@ struct Settings: Codable, Equatable {
   var exposure: ExposureSettings
   var focus: LockableSettings
   var whiteBalance: LockableSettings
-  var audio: AudioSettings
 
   /// Factory defaults: rear wide lens, 1080p30. docs/05 §F4.
   static let `default` = Settings(
@@ -71,8 +63,7 @@ struct Settings: Codable, Equatable {
     lockLens: false,
     exposure: ExposureSettings(mode: "auto", bias: 0, locked: false),
     focus: LockableSettings(mode: "auto", locked: false),
-    whiteBalance: LockableSettings(mode: "auto", locked: false),
-    audio: AudioSettings(enabled: true, sampleRate: 48_000, channels: 1, bitrate: 128_000)
+    whiteBalance: LockableSettings(mode: "auto", locked: false)
   )
 
   /// Which keys force an AVCaptureSession rebuild, breaking the current stream.

@@ -2,16 +2,15 @@
 
 ## 1. What this project is
 
-`mobile_webcam` makes an iPhone act as a high-quality webcam and microphone for a
-Linux desktop, connected **by USB cable**. It has two halves:
+`mobile_webcam` makes an iPhone or Android phone act as a high-quality webcam (camera-only) for a
+desktop, connected **by USB cable**. It has two halves:
 
-1. **The mobile app** (Expo SDK 56 + React Native + a custom Swift native module)
-   runs on the iPhone. It captures camera and microphone, hardware-encodes to
-   H.264/AAC, and **serves** that stream over an HTTP server running on the phone.
-2. **The desktop service** (Node.js modular monolith) runs on Linux. It opens a
+1. **The mobile app** (Expo SDK 58 + React Native + custom Swift/Kotlin native modules)
+   runs on the phone. It captures the camera, hardware-encodes to
+   H.264, and **serves** that stream over an HTTP server running on the phone.
+2. **The desktop service** (Node.js modular monolith) runs on the host. It opens a
    USB tunnel to the phone, **connects** to the phone's HTTP server, and pipes the
-   stream into a virtual camera (`/dev/video*`) and a virtual microphone
-   (PipeWire null sink) that every Linux app can consume.
+   stream into a virtual camera (`/dev/video*` on Linux, CMIO on macOS, Media Foundation on Windows) that every app can consume.
 
 ## 2. Why it exists
 
@@ -31,8 +30,8 @@ proprietary Windows/macOS drivers and do not port them to Linux.
 
 ## 3. Goals
 
-**G1.** 1080p30 video from the iPhone rear camera into `/dev/video*` on Linux, over USB.
-**G2.** iPhone microphone into a virtual Linux input device, A/V synchronised.
+**G1.** 1080p30 video from the phone rear camera into `/dev/video*` on Linux, over USB.
+**G2.** Camera-only focus — clean video path with zero audio or virtual mic overhead.
 **G3.** On-device control: resolution, frame rate, lens, zoom, exposure, focus.
 **G4.** Cinematic mode — real shallow depth-of-field, baked into the streamed frames.
 **G5.** Works in OBS, Google Meet, Zoom, Chrome, Firefox, and any V4L2 consumer.
@@ -93,7 +92,6 @@ Verified on the development machine on 2026-09-01:
 | ffmpeg | 6.1.1 (Ubuntu 7:6.1.1-3ubuntu5) |
 | v4l2loopback | 0.12.7 (dkms) |
 | usbmuxd | 1.1.1 |
-| Audio server | PipeWire |
 | Project root | `/var/www/html/old/mobile_webcam` |
 
 The iPhone is already paired and visible to `usbmuxd` — `idevice_id -l` returns a
@@ -106,7 +104,6 @@ UDID on this machine.
 | **usbmuxd** | Linux daemon multiplexing TCP connections to iOS devices over USB. |
 | **iproxy** | CLI that binds a local TCP port and forwards it to a device port via usbmuxd. Ships in `libusbmuxd-tools`. |
 | **v4l2loopback** | Kernel module creating virtual `/dev/videoN` devices that any app can open as a camera. |
-| **PipeWire null sink** | A virtual audio device; its monitor source acts as a virtual microphone. |
 | **fMP4** | Fragmented MP4. Streamable MP4 that does not need a final index, so it can be sent while still being recorded. |
 | **Expo Module** | Expo's native-module system. Swift/Kotlin code exposed to JS, integrated via config plugins. |
 | **Dev client** | A custom build of the app including its native modules, replacing Expo Go. |

@@ -184,15 +184,6 @@ public final class WebcamServerModule: Module {
     guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
       throw SettingError.permission("Camera access denied")
     }
-
-    if store.current.audio.enabled {
-      let mic = AVCaptureDevice.authorizationStatus(for: .audio)
-      if mic == .notDetermined {
-        let sem = DispatchSemaphore(value: 0)
-        AVCaptureDevice.requestAccess(for: .audio) { _ in sem.signal() }
-        sem.wait()
-      }
-    }
   }
 
   /// Rebuild the capture with new settings, synchronously.
@@ -271,6 +262,8 @@ extension WebcamServerModule: HTTPServerDelegate {
     return true
   }
 
+  func serverNeedsKeyFrame(_ server: HTTPServer) { capture.requestKeyFrame() }
+
   func serverDidChangeClients(_ server: HTTPServer, count: Int) {
     sendEvent("onTelemetry", Telemetry.shared.snapshot())
   }
@@ -279,8 +272,12 @@ extension WebcamServerModule: HTTPServerDelegate {
 // MARK: - CaptureSessionControllerDelegate
 
 extension WebcamServerModule: CaptureSessionControllerDelegate {
-  func capture(_ c: CaptureSessionController, didProduceSegment data: Data, isInit: Bool) {
-    server.broadcast(data, isInit: isInit)
+  func capture(_ c: CaptureSessionController, didProduceSegment data: Data, isInit: Bool, isKey: Bool) {
+    // A client can connect between reading "no header yet" and joining the list;
+    // repeating the header before each keyframe closes that gap. Clients that
+    // already have it ignore it.
+    if isKey, let header = c.initializationSegment { server.broadcast(header, isInit: true) }
+    server.broadcast(data, isInit: isInit, isKey: isKey)
   }
 
   func capture(_ c: CaptureSessionController, didProduceJPEG data: Data) {

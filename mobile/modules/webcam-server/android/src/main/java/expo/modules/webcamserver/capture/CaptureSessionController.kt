@@ -20,13 +20,14 @@ import android.view.Surface
 import expo.modules.webcamserver.encoding.FragmentedMP4Writer
 import expo.modules.webcamserver.encoding.FragmentedMP4WriterDelegate
 import expo.modules.webcamserver.support.Log
+import expo.modules.webcamserver.support.Resolution
 import expo.modules.webcamserver.support.Settings
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 interface CaptureSessionControllerDelegate {
-  fun onSegmentProduced(controller: CaptureSessionController, data: ByteArray, isInit: Boolean)
+  fun onSegmentProduced(controller: CaptureSessionController, data: ByteArray, isInit: Boolean, isKey: Boolean)
   fun onJpegProduced(controller: CaptureSessionController, data: ByteArray)
   fun onCaptureFailed(controller: CaptureSessionController, error: Exception)
 }
@@ -47,7 +48,24 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
     var sharedCapture: CaptureSessionController? = null
       private set
 
+    @Suppress("UNCHECKED_CAST")
+    fun pickStartModes(wanted: Settings, lens: LensInfo, modes: List<Map<String, Any>>): List<Settings> {
+      if (modes.isEmpty()) return listOf(wanted)
+      val known = (modes as List<Map<String, Int>>).sortedByDescending { it.getValue("height") }
+      val fitting = known.filter { it.getValue("height") <= wanted.resolution.height }.ifEmpty { listOf(known.last()) }
+      return fitting.map { mode ->
+        wanted.deepCopy().apply {
+          this.lens = lens.id
+          resolution = Resolution(mode.getValue("width"), mode.getValue("height"))
+          fps = minOf(wanted.fps, mode.getValue("maxFps"))
+          zoom = wanted.zoom.coerceIn(lens.minZoom, lens.maxZoom)
+        }
+      }
+    }
+
     private const val OPEN_TIMEOUT_MS = 4000L
+    /** Exposure, colour and focus need this long to settle before a lock is useful. */
+    private const val SETTLE_MS = 1500L
   }
 
   init {
@@ -71,6 +89,10 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
   @Volatile private var captureSession: CameraCaptureSession? = null
   @Volatile private var requestBuilder: CaptureRequest.Builder? = null
   @Volatile private var characteristics: CameraCharacteristics? = null
+  @Volatile private var baseZoom = 1.0
+  /** False right after the camera opens: locking then would freeze a dark, blurred picture. */
+  @Volatile private var settled = false
+  @Volatile private var focusHeld = false
   @Volatile private var encoderSurface: Surface? = null
   private var backgroundThread: HandlerThread? = null
   @Volatile private var backgroundHandler: Handler? = null
@@ -94,11 +116,13 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
     fmp4Writer.delegate = this
   }
 
+  fun requestKeyFrame() = fmp4Writer.requestKeyFrame()
+
   // MARK: - Capabilities
 
-  fun capabilities(): Map<String, Any> {
+  fun capabilities(lensId: String = settings.lens): Map<String, Any> {
     val lenses = LensDiscovery.discover(context)
-    val selected = lenses.firstOrNull { it.id == settings.lens }
+    val selected = lenses.firstOrNull { it.id == lensId }
       ?: lenses.firstOrNull { it.id == "back-wide" } ?: lenses.firstOrNull()
     val chars = selected?.let { lens ->
       try { manager?.getCameraCharacteristics(lens.cameraId) } catch (_: Exception) { null }
@@ -121,14 +145,15 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
         "maxAperture" to 16.0
       ),
       "stabilization" to stabilization,
-      "hdr" to false,
-      // Audio capture is not implemented on Android yet.
-      "audio" to mapOf(
-        "supported" to false,
-        "sampleRates" to listOf(48000),
-        "maxChannels" to 1
-      )
+      "hdr" to false
     )
+  }
+
+  /** `wanted` made possible on this phone, then each smaller size, best first. */
+  fun startModes(wanted: Settings): List<Settings> {
+    val lenses = LensDiscovery.discover(context)
+    val lens = lenses.firstOrNull { it.id == wanted.lens } ?: lenses.firstOrNull() ?: return listOf(wanted)
+    return pickStartModes(wanted, lens, LensDiscovery.resolutions(context, lens.cameraId))
   }
 
   // MARK: - Preview
@@ -139,8 +164,6 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
    * desktop continues without a new init segment.
    */
   fun attachPreviewTexture(texture: SurfaceTexture, width: Int, height: Int) {
-    val size = settings.resolution
-    texture.setDefaultBufferSize(size.width, size.height)
     previewTexture = texture
     previewSurface = Surface(texture)
     if (isRunning) backgroundHandler?.post { rebuildSession() }
@@ -203,6 +226,9 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
       ?: throw IllegalStateException("No camera available")
     val chars = mgr.getCameraCharacteristics(lens.cameraId)
     characteristics = chars
+    baseZoom = lens.baseZoom
+    settled = false
+    focusHeld = false
 
     startBackgroundThread()
     val handler = backgroundHandler ?: throw IllegalStateException("Camera thread did not start")
@@ -211,7 +237,8 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
       width = settings.resolution.width,
       height = settings.resolution.height,
       fps = settings.fps,
-      bitrate = settings.bitrate
+      bitrate = settings.bitrate,
+      limitFps = (pickFpsRange(chars, settings.fps)?.upper ?: 0) > settings.fps
     )
     encoderSurface = surface
 
@@ -268,7 +295,13 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
   ) {
     val encoder = encoderSurface ?: return onFailed(IllegalStateException("Encoder not started"))
     val surfaces = mutableListOf(encoder)
-    previewSurface?.let { surfaces.add(it) }
+    previewSurface?.let {
+      // Two streams at 4K are more than most phones allow; 1080p is guaranteed.
+      val r = settings.resolution
+      val k = if (r.height > 1080) r.height / 1080.0 else 1.0
+      previewTexture?.setDefaultBufferSize((r.width / k).roundToInt(), (r.height / k).roundToInt())
+      surfaces.add(it)
+    }
 
     try {
       @Suppress("DEPRECATION")
@@ -287,6 +320,13 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
             captureSession = session
             requestBuilder = builder
             isRunning = true
+            focusHeld = false
+            backgroundHandler?.postDelayed({
+              if (captureSession === session) {
+                settled = true
+                applyLive(settings)
+              }
+            }, SETTLE_MS)
             onReady()
           } catch (e: Exception) {
             Log.error("setRepeatingRequest failed: ${e.message}")
@@ -367,9 +407,25 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
     try {
       applySettings(builder, next)
       session.setRepeatingRequest(builder.build(), null, backgroundHandler)
+      if (settled && next.focus.locked != focusHeld) holdFocus(builder, session, next.focus.locked)
     } catch (e: Exception) {
       Log.warn("applyLive failed: ${e.message}")
     }
+  }
+
+  /**
+   * Keep the focus where it is, or let it go. The trigger does that in the
+   * continuous mode; switching autofocus off instead would jump to infinity.
+   */
+  private fun holdFocus(builder: CaptureRequest.Builder, session: CameraCaptureSession, hold: Boolean) {
+    builder.set(
+      CaptureRequest.CONTROL_AF_TRIGGER,
+      if (hold) CaptureRequest.CONTROL_AF_TRIGGER_START else CaptureRequest.CONTROL_AF_TRIGGER_CANCEL
+    )
+    session.capture(builder.build(), null, backgroundHandler)
+    builder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE)
+    session.setRepeatingRequest(builder.build(), null, backgroundHandler)
+    focusHeld = hold
   }
 
   /** Everything the request can carry. Used at session start and for live changes. */
@@ -379,7 +435,7 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
     // Zoom
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       val range = chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
-      val zoom = range?.clamp(s.zoom.toFloat()) ?: s.zoom.toFloat()
+      val zoom = range?.clamp((s.zoom * baseZoom).toFloat()) ?: s.zoom.toFloat()
       builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom)
     } else {
       val active = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
@@ -409,13 +465,14 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
       val index = (s.exposure.bias / step.toDouble()).roundToInt()
       builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, evRange.clamp(index))
     }
-    builder.set(CaptureRequest.CONTROL_AE_LOCK, s.exposure.locked)
-    builder.set(CaptureRequest.CONTROL_AWB_LOCK, s.whiteBalance.locked)
+    builder.set(CaptureRequest.CONTROL_AE_LOCK, settled && s.exposure.locked)
+    builder.set(CaptureRequest.CONTROL_AWB_LOCK, settled && s.whiteBalance.locked)
 
     // Focus
     val afModes = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: IntArray(0)
     val afMode = when {
-      s.focus.locked && afModes.contains(CaptureRequest.CONTROL_AF_MODE_OFF) -> CaptureRequest.CONTROL_AF_MODE_OFF
+      // After tap-to-focus the lens already stands still; stay in that mode.
+      focusHeld && s.focus.locked -> null
       afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO) -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
       afModes.isNotEmpty() -> afModes[0]
       else -> null
@@ -425,19 +482,21 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
     // Frame rate
     pickFpsRange(chars, s.fps)?.let { builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
 
-    // Stabilization
+    // Stabilization. Android advises against both kinds at once; the one in the
+    // lens comes first because it adds no delay.
     val wantStable = s.stabilization != "off"
+    val lensStable = wantStable && supportsOis(chars)
     if (supportsVideoStabilization(chars)) {
       builder.set(
         CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
-        if (wantStable) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+        if (wantStable && !lensStable) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
         else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF
       )
     }
     if (supportsOis(chars)) {
       builder.set(
         CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
-        if (wantStable) CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON
+        if (lensStable) CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON
         else CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF
       )
     }
@@ -448,7 +507,9 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
     val ranges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: return null
     ranges.firstOrNull { it.lower == fps && it.upper == fps }?.let { return it }
     ranges.filter { it.upper == fps }.maxByOrNull { it.lower }?.let { return it }
-    return ranges.filter { it.upper >= fps }.minByOrNull { it.upper - fps }
+    // Of several with the same top, the steadiest: [7, 30] lets the camera fall
+    // to 7 in a dim room. The encoder then skips down to the rate asked for.
+    return ranges.filter { it.upper >= fps }.minWithOrNull(compareBy({ it.upper }, { -it.lower }))
   }
 
   private fun supportsVideoStabilization(chars: CameraCharacteristics): Boolean =
@@ -482,6 +543,7 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
       session.capture(builder.build(), null, backgroundHandler)
       builder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE)
       session.setRepeatingRequest(builder.build(), null, backgroundHandler)
+      focusHeld = settings.focus.locked // a lock keeps the new point
     } catch (e: Exception) {
       Log.warn("focus error: ${e.message}")
     }
@@ -508,8 +570,8 @@ class CaptureSessionController(private val context: Context? = null) : Fragmente
 
   // MARK: - FragmentedMP4WriterDelegate
 
-  override fun onSegmentProduced(writer: FragmentedMP4Writer, data: ByteArray, isInitializationSegment: Boolean) {
-    delegate?.onSegmentProduced(this, data, isInitializationSegment)
+  override fun onSegmentProduced(writer: FragmentedMP4Writer, data: ByteArray, isInitializationSegment: Boolean, isKey: Boolean) {
+    delegate?.onSegmentProduced(this, data, isInitializationSegment, isKey)
   }
 
   override fun onWriterFailed(writer: FragmentedMP4Writer, error: Exception) {

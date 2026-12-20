@@ -4,18 +4,15 @@ import { colors, font, space } from '@/shared/theme/tokens';
 import { usePermissions } from '../hooks/usePermissions';
 
 export function PermissionGate() {
-  const { camera, microphone, allGranted, openSettings } = usePermissions();
+  const { camera, allGranted, openSettings } = usePermissions();
   if (allGranted) return null;
 
   const isAndroid = Platform.OS === 'android';
 
   return (
     <Card title="Permissions required">
-      <Row label="Camera">
+      <Row label="Camera" last>
         <Badge label={camera ? 'granted' : 'missing'} tone={camera ? 'ok' : 'bad'} />
-      </Row>
-      <Row label="Microphone" last>
-        <Badge label={microphone ? 'granted' : 'missing'} tone={microphone ? 'ok' : 'bad'} />
       </Row>
       <Text style={styles.note}>
         {isAndroid

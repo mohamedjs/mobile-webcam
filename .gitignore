@@ -5,10 +5,16 @@ _site/
 *.tsbuildinfo
 .env
 .env.local
+*.pem
+*.key
 coverage/
 /android/
 mobile/android/
 !mobile/modules/webcam-server/android/
+mobile/modules/webcam-server/android/build/
 .expo/
 
 desktop/release/
+.cache/
+desktop/tools/
+macos/out/

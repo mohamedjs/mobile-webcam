@@ -1,4 +1,5 @@
 import { ManagedProcess } from '../../../kernel/process/ManagedProcess.js';
+import { tool } from '../../../kernel/platform/tools.js';
 import type { Logger } from '../../../kernel/logging/logger.js';
 
 export interface FfmpegStats {
@@ -34,19 +35,20 @@ export class FfmpegProcess {
   /**
    * One-shot: no internal restarts. The pipeline state machine decides whether
    * to respawn, because only it can also restart the OUTPUT side (re-pin V4L2
-   * caps, re-establish the audio target). docs/04 §5.1.
+   * caps). docs/04 §5.1.
    */
-  start(args: string[], onExit: (reason: string) => void): void {
+  start(args: string[], onExit: (reason: string) => void, onFrameData?: (chunk: Buffer) => void): void {
     if (this.#proc) return;
     this.#stats = { fps: 0, bitrateKbits: 0, droppedFrames: 0 };
     this.#lastStderr = [];
 
     this.#proc = new ManagedProcess({
       name: 'ffmpeg',
-      command: 'ffmpeg',
+      command: tool('ffmpeg'),
       args,
       log: this.#log,
       restart: { maxFailures: 0 },
+      ...(onFrameData ? { onStdoutData: onFrameData } : {}),
       onStderrLine: (line) => {
         this.#parseStats(line);
         this.#lastStderr.push(line);

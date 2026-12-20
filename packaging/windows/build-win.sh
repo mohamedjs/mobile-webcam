@@ -57,7 +57,7 @@ Quick Start:
      webcamo.cmd --version
 
 Requirements:
-- Windows 10 or Windows 11 (64-bit)
+- Windows 11 (64-bit)
 - Node.js 20+ (https://nodejs.org)
 - FFmpeg in PATH (winget install Gyan.FFmpeg)
 EOF

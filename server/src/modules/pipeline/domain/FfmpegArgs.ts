@@ -1,10 +1,11 @@
 import { V4L2_PIXEL_FORMAT, type Settings, type StreamProfile } from '@mobile-webcam/shared';
+import type { DesktopLookSettings } from '@mobile-webcam/licensing';
 
 export interface FfmpegTargets {
   videoDevice: string;
-  /** Omit for video-only (mic disabled, or the MJPEG profile). */
-  audioSink?: string;
   platform?: 'linux' | 'darwin' | 'win32';
+  /** Windows and macOS: raw NV12 on stdout, for the FrameFeed. */
+  rawOutput?: boolean;
 }
 
 export interface FfmpegBuildInput {
@@ -20,6 +21,8 @@ export interface FfmpegBuildInput {
   outputSize?: { width: number; height: number };
   /** Flip horizontally here (phones that cannot mirror in hardware). */
   mirror?: boolean;
+  /** Colour and light applied to the output. */
+  look?: DesktopLookSettings;
 }
 
 /**
@@ -63,8 +66,8 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   const path = profile === 'mjpeg' ? '/stream.mjpeg' : '/stream.mp4';
   args.push('-i', `${baseUrl}${path}`);
 
-  // --- video ---
-  args.push('-map', '0:v:0');
+  // --- video (camera-only, no audio) ---
+  args.push('-map', '0:v:0', '-an');
   // ALWAYS scale to the configured size, for every profile.
   //
   // The V4L2 device's caps are pinned to settings.resolution. If ffmpeg emits a
@@ -85,34 +88,77 @@ export function buildFfmpegArgs(input: FfmpegBuildInput): string[] {
   filters.push(
     `scale=${out.width}:${out.height}:force_original_aspect_ratio=decrease:flags=fast_bilinear`,
     `pad=${out.width}:${out.height}:(ow-iw)/2:(oh-ih)/2:black`,
-    `format=${V4L2_PIXEL_FORMAT.ffmpeg}`,
   );
+  if (input.look) filters.push(...lookFilters(input.look));
+  filters.push(`format=${targets.rawOutput ? 'nv12' : V4L2_PIXEL_FORMAT.ffmpeg}`);
   // The format filter is required: V4L2 consumers reject the encoder's native
   // pixel format, and the failure shows as a black frame rather than an error.
   // It must agree with the pinned device caps or the image shears.
   args.push('-vf', filters.join(','));
 
+  // This one is for the OUTPUT (after -i). ffmpeg gives the raw video "encoder"
+  // one thread per core, and a threaded encoder only hands a frame over when the
+  // next one arrives: a whole frame of delay for a plain memory copy. Measured:
+  // 43 -> 5.5 ms at 30 fps, 22 -> 5.6 ms at 60 fps.
+  args.push('-threads', '1');
+
+  // Output timestamps count in 1/fps by default. Two frames that arrive close
+  // together (USB, a busy phone) then get the same number and one is thrown away.
+  args.push('-enc_time_base', '1:1000000');
+
   const platform = targets.platform ?? (process.platform as 'linux' | 'darwin' | 'win32');
-  if (platform === 'linux' || (!targets.platform && targets.videoDevice.startsWith('/dev/video'))) {
+  if (targets.rawOutput) {
+    // One write per chunk of a frame, at once; the daemon cuts them into frames.
+    args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1');
+  } else if (platform === 'linux' || (!targets.platform && targets.videoDevice.startsWith('/dev/video'))) {
     args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'v4l2', targets.videoDevice);
-    // --- audio ---
-    if (targets.audioSink) {
-      args.push('-map', '0:a:0?', '-f', 'pulse', '-device', targets.audioSink, 'mobile_webcam');
-    }
-  } else if (platform === 'darwin') {
-    args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'null', '-');
-    if (targets.audioSink) {
-      args.push('-map', '0:a:0?', '-f', 'audiotoolbox', targets.audioSink);
-    }
   } else {
-    // win32
     args.push('-flush_packets', '1', '-fps_mode', 'passthrough', '-f', 'null', '-');
-    if (targets.audioSink) {
-      args.push('-map', '0:a:0?', '-f', 'dshow', `audio=${targets.audioSink}`);
-    }
   }
 
   return args;
+}
+
+/** Contrast, saturation and colour shift (red, blue) that make up each LUT. */
+const LUT_RECIPES: Record<DesktopLookSettings['lut'], { contrast: number; saturation: number; red: number; blue: number }> = {
+  neutral: { contrast: 1, saturation: 1, red: 0, blue: 0 },
+  kodak: { contrast: 1.1, saturation: 1.12, red: 0.08, blue: -0.06 },
+  teal: { contrast: 1.08, saturation: 0.94, red: -0.06, blue: 0.08 },
+  studio: { contrast: 1.12, saturation: 1.05, red: 0, blue: 0 },
+  mono: { contrast: 1.12, saturation: 0, red: 0, blue: 0 },
+  warm: { contrast: 1.04, saturation: 1.06, red: 0.1, blue: -0.08 },
+};
+
+/** The look as ffmpeg filters; empty when nothing differs from neutral. */
+function lookFilters(look: DesktopLookSettings): string[] {
+  const lut = LUT_RECIPES[look.lut] ?? LUT_RECIPES.neutral;
+  const filters: string[] = [];
+
+  const contrast = lut.contrast * (1 + look.contrast / 100);
+  const saturation = Math.max(0, lut.saturation * (1 + look.saturation / 100));
+  const brightness = look.studioLight ? look.keyLight / 500 : 0;
+  const warmth = look.lut === 'mono' ? 0 : ((look.wbKelvin - 5200) / 1800) * 0.12;
+  const red = look.lut === 'mono' ? 0 : lut.red + warmth;
+  const blue = look.lut === 'mono' ? 0 : lut.blue - warmth;
+
+  // One table per plane does it all in about 1 ms per 1080p frame. Not `eq`: it
+  // needs a GPL build of ffmpeg, and the one we ship is LGPL. Not colorbalance:
+  // it goes through RGB at 45 ms per frame, which cut 60 fps to 20.
+  const tone = Math.abs(contrast - 1) > 0.001 || brightness > 0;
+  const colour = Math.abs(saturation - 1) > 0.001 || Math.abs(red) > 0.005 || Math.abs(blue) > 0.005;
+  if (tone || colour) {
+    const luma = 0.2126 * red + 0.0722 * blue; // BT.709
+    const u = Math.round(((blue - luma) / 1.8556) * 224);
+    const v = Math.round(((red - luma) / 1.5748) * 224);
+    const line = (scale: number, offset: number, low: number, high: number) =>
+      `clip(val*${scale.toFixed(3)}${offset < 0 ? '-' : '+'}${Math.abs(offset).toFixed(2)}\\,${low}\\,${high})`;
+    const chroma = (shift: number) => line(saturation, 128 * (1 - saturation) + shift, 16, 240);
+    filters.push(`lutyuv=y=${line(contrast, 127.5 * (1 - contrast) + 255 * brightness, 0, 255)}:u=${chroma(u)}:v=${chroma(v)}`);
+  }
+  if (look.studioLight && look.vignette > 0) {
+    filters.push(`vignette=angle=${(0.2 + (look.vignette / 100) * 0.55).toFixed(2)}`);
+  }
+  return filters;
 }
 
 /** Colour bars + "Reconnecting" while the phone is away, so consumers keep the device open. */

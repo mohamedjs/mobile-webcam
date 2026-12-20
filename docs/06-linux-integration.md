@@ -1,6 +1,6 @@
 # 06 — Linux Integration
 
-Everything in this document targets **Ubuntu 24.04 with PipeWire**, verified on the
+Everything in this document targets **Ubuntu 24.04**, verified on the
 development machine. Adapt for other distributions at your own risk.
 
 ## 1. Package prerequisites
@@ -102,43 +102,9 @@ flatpak override --user --device=all com.obsproject.Studio
 This is a common silent failure: the device exists, ffmpeg writes to it, and OBS
 shows nothing because confinement blocks it.
 
-## 3. Virtual microphone — PipeWire
+## 3. Camera-only note
 
-### 3.1 Create the sink
-
-```bash
-pactl load-module module-null-sink \
-  sink_name=mobile_webcam_mic \
-  sink_properties=device.description="Mobile_Webcam_Mic"
-```
-
-Returns a module id — **store it**; it is required to unload cleanly:
-
-```bash
-pactl unload-module <id>
-```
-
-Applications select the **monitor source**, `mobile_webcam_mic.monitor`, as their
-input. Set a friendly description or it appears as "Monitor of …" in pickers.
-
-`AudioDeviceModule` owns this lifecycle: create on startup if absent, unload on
-shutdown. Reloading without unloading accumulates duplicate sinks across restarts —
-a visible bug users notice as a growing list of identical microphones.
-
-### 3.2 Why a null sink and not a SPA plugin
-
-A custom PipeWire SPA plugin would present a true virtual source rather than a
-monitor. It is also a compiled C plugin installed into system paths, versioned
-against PipeWire's ABI, requiring root to install and breaking on PipeWire
-upgrades. `pactl load-module` needs no compilation, no root, and no ABI coupling.
-The only cost is the word "Monitor" in some pickers, fixed with a description.
-
-### 3.3 Verify
-
-```bash
-pactl list short sinks   | grep mobile_webcam
-pactl list short sources | grep mobile_webcam
-```
+Webcamo streams video only (no virtual microphone or PipeWire audio sink setup is required).
 
 ## 4. The USB tunnel
 
@@ -172,14 +138,12 @@ File*, Input: `http://127.0.0.1:8080/stream.mp4`, Input Format: `mp4`.
 Set *Network Buffering* to the minimum and enable *Restart playback when source
 becomes active*.
 
-Audio: Settings → Audio → Mic/Auxiliary → **Mobile_Webcam_Mic**.
-
 ### 5.2 Google Meet / Chrome
 
-Camera: *Mobile Webcam*. Microphone: *Monitor of Mobile_Webcam_Mic*.
+Camera: *Mobile Webcam*.
 
-Chrome enumerates devices **at page load**. The virtual devices must exist before
-the tab opens, or they will not appear until reload. `main.ts` creating them at
+Chrome enumerates devices **at page load**. The virtual camera must exist before
+the tab opens, or it will not appear until reload. `main.ts` creating it at
 startup is what makes this reliable.
 
 ### 5.3 Zoom
@@ -202,10 +166,9 @@ to do and asks.
 2. Write /etc/modprobe.d/mobile-webcam.conf and modules-load.d (needs sudo).
 3. Reload v4l2loopback; confirm /dev/video9 with the right label.
 4. Pin caps with v4l2loopback-ctl.
-5. Create the PipeWire null sink if absent; record the module id.
-6. Add the user to the video group if needed; say a re-login is required.
-7. Check for the phone via idevice_id; guide through Trust if absent.
-8. Print a summary table of every check with PASS/FAIL.
+5. Add the user to the video group if needed; say a re-login is required.
+6. Check for the phone via idevice_id; guide through Trust if absent.
+7. Print a summary table of every check with PASS/FAIL.
 ```
 
 ## 7. `scripts/doctor.sh`
@@ -217,8 +180,6 @@ Read-only diagnostics. Changes nothing. One actionable line per failure.
 [PASS] usbmuxd running
 [PASS] iPhone paired: 00008110-000105803EBB601E (Mohamed's iPhone, iOS 26.1)
 [PASS] v4l2loopback loaded, /dev/video9 "Mobile Webcam"
-[FAIL] PipeWire sink mobile_webcam_mic missing
-       → pactl load-module module-null-sink sink_name=mobile_webcam_mic
 [FAIL] Phone app not responding on device port 8080
        → Open mobile_webcam on the phone. If it is already open, check
          Settings → Privacy & Security → Local Network → mobile_webcam.
@@ -242,7 +203,7 @@ ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="05ac", \
 # ~/.config/systemd/user/mobile-webcam.service
 [Unit]
 Description=mobile_webcam desktop service
-After=graphical-session.target pipewire.service
+After=graphical-session.target
 
 [Service]
 Type=simple
@@ -260,5 +221,4 @@ systemctl --user daemon-reload
 systemctl --user enable --now mobile-webcam
 ```
 
-It must be a **user** service, not system — it needs the user's PipeWire session,
-which a system service cannot reach.
+It runs as a **user** service alongside your graphical session.

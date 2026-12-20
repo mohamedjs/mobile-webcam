@@ -4,479 +4,1376 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Webcamo</title>
-<script src="./tailwind.js"></script>
-<script>
-  // Vendored Tailwind: the control UI has to work with no internet, since the
-  // whole point of the project is a cable and no cloud.
-  tailwind.config = { darkMode: 'class' };
-</script>
 <style>
-  input[type=range]{-webkit-appearance:none;height:4px;border-radius:2px;background:#3f3f46}
-  html:not(.dark) input[type=range]{background:#d4d4d8}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#3b82f6;cursor:pointer}
-  input[type=range]:disabled{opacity:.4}
+  /* ── Design Tokens (1:1 mirror of docs/design/tokens.json) ─────────── */
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --radius-pill: 9999px;
+
+    --ease-std: cubic-bezier(0.2, 0, 0, 1);
+    --ease-exp: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Light ("Frosted Studio") */
+    --bg-canvas: #EEF0F4;
+    --bg-stage: #121418;
+    --bg-elevated: #FFFFFF;
+    --glass-surface: rgba(255, 255, 255, 0.68);
+    --glass-elevated: rgba(255, 255, 255, 0.86);
+    --glass-hud: rgba(14, 16, 20, 0.62);
+    --glass-sheet: rgba(248, 249, 251, 0.92);
+    --glass-input: rgba(15, 17, 22, 0.055);
+    --glass-hover: rgba(15, 17, 22, 0.085);
+    --glass-stroke: rgba(15, 17, 22, 0.09);
+    --glass-stroke-strong: rgba(15, 17, 22, 0.16);
+    --glass-specular: rgba(255, 255, 255, 0.80);
+
+    --text-primary: #111318;
+    --text-secondary: #525866;
+    --text-tertiary: #7E8594;
+    --text-on-accent: #FFFFFF;
+
+    --accent: #C48300;
+    --accent-hover: #A97000;
+    --accent-subtle: rgba(196, 131, 0, 0.12);
+    --accent-stroke: rgba(196, 131, 0, 0.34);
+
+    --sem-live: #D93025;
+    --sem-ok: #1F9D45;
+    --sem-ok-subtle: rgba(31, 157, 69, 0.12);
+    --sem-warn: #C97A00;
+    --sem-warn-subtle: rgba(201, 122, 0, 0.12);
+    --sem-danger: #D93025;
+    --sem-danger-subtle: rgba(217, 48, 37, 0.12);
+
+    --shadow-sm: 0 1px 2px rgba(15, 17, 22, 0.05), inset 0 1px 0 var(--glass-specular);
+    --shadow-md: 0 8px 24px rgba(15, 17, 22, 0.08), inset 0 1px 0 var(--glass-specular);
+    --shadow-hud: 0 10px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --shadow-lg: 0 24px 56px rgba(15, 17, 22, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  html.dark {
+    /* Dark ("Obsidian Glass") */
+    --bg-canvas: #090A0D;
+    --bg-stage: #0E1014;
+    --bg-elevated: #15181E;
+    --glass-surface: rgba(22, 24, 30, 0.62);
+    --glass-elevated: rgba(32, 35, 43, 0.74);
+    --glass-hud: rgba(12, 14, 18, 0.58);
+    --glass-sheet: rgba(18, 20, 26, 0.88);
+    --glass-input: rgba(255, 255, 255, 0.055);
+    --glass-hover: rgba(255, 255, 255, 0.095);
+    --glass-stroke: rgba(255, 255, 255, 0.085);
+    --glass-stroke-strong: rgba(255, 255, 255, 0.16);
+    --glass-specular: rgba(255, 255, 255, 0.10);
+
+    --text-primary: #F4F5F7;
+    --text-secondary: #9CA3AF;
+    --text-tertiary: #666D7A;
+    --text-on-accent: #090A0D;
+
+    --accent: #F0A500;
+    --accent-hover: #FFB619;
+    --accent-subtle: rgba(240, 165, 0, 0.14);
+    --accent-stroke: rgba(240, 165, 0, 0.36);
+
+    --sem-live: #FF453A;
+    --sem-ok: #32D74B;
+    --sem-ok-subtle: rgba(50, 215, 75, 0.14);
+    --sem-warn: #FF9F0A;
+    --sem-warn-subtle: rgba(255, 159, 10, 0.14);
+    --sem-danger: #FF453A;
+    --sem-danger-subtle: rgba(255, 69, 58, 0.14);
+
+    --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 var(--glass-specular);
+    --shadow-hud: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.13);
+  }
+
+  /* ── Base Reset ─────────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--text-primary);
+    background: var(--bg-canvas);
+    background-image:
+      radial-gradient(1200px 640px at 72% -8%, rgba(255, 255, 255, 0.032), transparent 65%),
+      radial-gradient(900px 520px at 12% 105%, rgba(240, 165, 0, 0.025), transparent 60%);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    user-select: none;
+  }
+  html:not(.dark) body {
+    background-image:
+      radial-gradient(1100px 600px at 78% -10%, rgba(255, 255, 255, 0.85), transparent 65%),
+      radial-gradient(900px 520px at 10% 100%, rgba(196, 131, 0, 0.05), transparent 60%);
+  }
+
+  button, input, select { font-family: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; padding: 0; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+  /* Subtle scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--glass-stroke-strong); border-radius: 99px; }
+
+  /* ── App Shell ──────────────────────────────────────────────────────── */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── Top Glass Bar (52px) ───────────────────────────────────────────── */
+  .topbar {
+    height: 52px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    background: var(--glass-surface);
+    backdrop-filter: blur(24px) saturate(165%);
+    -webkit-backdrop-filter: blur(24px) saturate(165%);
+    border-bottom: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-sm);
+    z-index: 30;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding-inline-end: 12px;
+    border-inline-end: 1px solid var(--glass-stroke);
+  }
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    background: var(--glass-elevated);
+    border: 1px solid var(--glass-stroke-strong);
+    box-shadow: var(--shadow-sm);
+    color: var(--accent);
+  }
+  .brand-name {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .device-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    transition: background 120ms var(--ease-std), border-color 120ms var(--ease-std);
+    max-width: 280px;
+  }
+  .device-pill:hover {
+    background: var(--glass-hover);
+    border-color: var(--glass-stroke-strong);
+  }
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--text-tertiary);
+  }
+  .status-dot.ok { background: var(--sem-ok); box-shadow: 0 0 0 3px var(--sem-ok-subtle); }
+  .status-dot.warn { background: var(--sem-warn); box-shadow: 0 0 0 3px var(--sem-warn-subtle); }
+  .status-dot.danger { background: var(--sem-danger); box-shadow: 0 0 0 3px var(--sem-danger-subtle); }
+  .status-dot.live {
+    background: var(--sem-live);
+    animation: tally-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes tally-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  .device-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .state-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+  }
+  .state-pill.streaming { background: var(--sem-ok-subtle); color: var(--sem-ok); border-color: rgba(50,215,75,0.25); }
+  .state-pill.ready     { background: var(--sem-warn-subtle); color: var(--sem-warn); border-color: rgba(255,159,10,0.25); }
+  .state-pill.offline   { background: var(--glass-input); color: var(--text-secondary); border-color: var(--glass-stroke); }
+  .state-pill.degraded  { background: var(--sem-warn-subtle); color: var(--sem-warn); border-color: rgba(255,159,10,0.3); }
+
+  .topbar-right {
+    margin-inline-start: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+
+  /* ── Buttons & Badges ───────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    transition: background 120ms var(--ease-std), border-color 120ms var(--ease-std), transform 120ms var(--ease-std), opacity 120ms var(--ease-std);
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--text-on-accent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.24);
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  .btn-glass {
+    background: var(--glass-input);
+    color: var(--text-primary);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-sm);
+  }
+  .btn-glass:hover { background: var(--glass-hover); border-color: var(--glass-stroke-strong); }
+
+  .btn-danger-soft {
+    background: var(--sem-danger-subtle);
+    color: var(--sem-danger);
+    border: 1px solid rgba(255, 69, 58, 0.28);
+  }
+  .btn-danger-soft:hover { background: rgba(255, 69, 58, 0.22); }
+
+  .btn-icon {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-secondary);
+    transition: all 120ms var(--ease-std);
+  }
+  .btn-icon:hover { background: var(--glass-hover); color: var(--text-primary); border-color: var(--glass-stroke-strong); }
+  .btn-icon.active { background: var(--accent-subtle); color: var(--accent); border-color: var(--accent-stroke); }
+
+
+  .plan-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-subtle);
+    border: 1px solid var(--accent-stroke);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    transition: all 120ms var(--ease-std);
+  }
+  .plan-btn:hover { background: rgba(240, 165, 0, 0.22); }
+
+  /* ── Workspace Body ─────────────────────────────────────────────────── */
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ── Left Inspector Sidebar (336px) ─────────────────────────────────── */
+  .sidebar {
+    width: 336px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--glass-surface);
+    backdrop-filter: blur(24px) saturate(165%);
+    -webkit-backdrop-filter: blur(24px) saturate(165%);
+    border-inline-end: 1px solid var(--glass-stroke);
+    min-height: 0;
+  }
+
+
+
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 6px;
+  }
+  .section-title {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .glass-card {
+    background: var(--glass-elevated);
+    border: 1px solid var(--glass-stroke);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .control-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .control-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .control-label-strong {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .control-val {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  /* Native select fallback + styled select */
+  .glass-select {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 120ms var(--ease-std);
+  }
+  .glass-select:focus { border-color: var(--accent-stroke); }
+  .glass-select option { background: var(--bg-elevated); color: var(--text-primary); }
+
+  /* Chip grid (Lens, Resolution, FPS, Presets, LUTs) */
+  .chip-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .chip-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .chip-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+  .chip {
+    height: 30px;
+    padding: 0 9px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: all 120ms var(--ease-std);
+  }
+  .chip:hover { background: var(--glass-hover); color: var(--text-primary); border-color: var(--glass-stroke-strong); }
+  .chip.active {
+    background: var(--accent-subtle);
+    color: var(--accent);
+    border-color: var(--accent-stroke);
+    font-weight: 600;
+  }
+
+  /* LUT Swatch Cards */
+
+  /* Precision Range Slider */
+  input[type="range"].glass-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--glass-input);
+    outline: none;
+    cursor: pointer;
+    position: relative;
+  }
+  input[type="range"].glass-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #F4F5F7;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    transition: transform 120ms var(--ease-std), box-shadow 120ms var(--ease-std);
+  }
+  html:not(.dark) input[type="range"].glass-range::-webkit-slider-thumb {
+    background: #FFFFFF;
+    border-color: rgba(15, 17, 22, 0.22);
+    box-shadow: 0 1px 3px rgba(15, 17, 22, 0.24);
+  }
+  input[type="range"].glass-range:hover::-webkit-slider-thumb {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 4px var(--accent-subtle), 0 1px 4px rgba(0,0,0,0.45);
+  }
+  input[type="range"].glass-range:disabled { opacity: 0.38; cursor: not-allowed; }
+
+  /* Tactile Glass Toggle Switch */
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid var(--glass-stroke);
+    transition: background 140ms var(--ease-std), border-color 140ms var(--ease-std);
+    cursor: pointer;
+  }
+  html:not(.dark) .switch-track { background: rgba(15, 17, 22, 0.14); }
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform 140ms var(--ease-exp);
+  }
+  .switch input:checked + .switch-track {
+    background: var(--accent);
+    border-color: transparent;
+  }
+  .switch input:checked + .switch-track::after {
+    transform: translateX(16px);
+  }
+  .switch input:disabled + .switch-track { opacity: 0.35; cursor: not-allowed; }
+
+  .divider {
+    height: 1px;
+    background: var(--glass-stroke);
+    margin: 2px 0;
+  }
+
+
+  .code-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+  }
+  .code-box code {
+    flex: 1;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    user-select: all;
+  }
+
+  /* ── Main Camera Stage (Right) ──────────────────────────────────────── */
+  .stage-column {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px 14px;
+    gap: 12px;
+  }
+
+  .viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    border-radius: var(--radius-xl);
+    background: var(--bg-stage);
+    border: 1px solid var(--glass-stroke-strong);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: crosshair;
+  }
+
+  .viewport-media-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #preview-vid {
+    width: 100%;
+    height: 100%;
+    object-fit: contain; /* the whole frame, as calls receive it */
+  }
+
+  /* Studio Lighting / Vignette / AI Blur optical overlays */
+
+  /* Rule of thirds grid */
+  .thirds-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms var(--ease-std);
+    background-image:
+      linear-gradient(to right, transparent 33.2%, rgba(255,255,255,0.16) 33.3%, transparent 33.4%, transparent 66.5%, rgba(255,255,255,0.16) 66.6%, transparent 66.7%),
+      linear-gradient(to bottom, transparent 33.2%, rgba(255,255,255,0.16) 33.3%, transparent 33.4%, transparent 66.5%, rgba(255,255,255,0.16) 66.6%, transparent 66.7%);
+  }
+  .thirds-grid.show { opacity: 1; }
+
+  /* Focus Reticle */
+  .focus-reticle {
+    position: absolute;
+    width: 68px;
+    height: 68px;
+    margin-left: -34px;
+    margin-top: -34px;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(1.22);
+    transition: opacity 180ms var(--ease-std), transform 220ms var(--ease-exp);
+    z-index: 15;
+  }
+  .focus-reticle.active { opacity: 1; transform: scale(1); }
+  .focus-reticle::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1.5px solid var(--accent);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.45);
+  }
+  .focus-reticle-tag {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    background: rgba(10, 11, 14, 0.72);
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  /* Floating Glass HUD over Live Video */
+  .hud-pill {
+    background: var(--glass-hud);
+    backdrop-filter: blur(20px) saturate(155%);
+    -webkit-backdrop-filter: blur(20px) saturate(155%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: var(--shadow-hud);
+    color: #F4F5F7;
+  }
+
+  .hud-top-left {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  [dir="rtl"] .hud-top-left { left: auto; right: 14px; }
+  .hud-sep { width: 1px; height: 12px; background: rgba(255,255,255,0.18); }
+
+  .hud-top-right {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  [dir="rtl"] .hud-top-right { right: auto; left: 14px; }
+  .hud-btn {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #F4F5F7;
+    transition: background 120ms var(--ease-std), border-color 120ms var(--ease-std);
+  }
+  .hud-btn:hover { background: rgba(255, 255, 255, 0.14); }
+  .hud-btn.active { border-color: var(--accent-stroke); color: var(--accent); }
+
+  /* Floating Bottom Camera Dock */
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+
+
+  /* Preview Off Empty State */
+  .preview-empty {
+    /* Out of the flex row: the media wrap is 100 % wide and pushed it to the side. */
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(380px, calc(100% - 32px));
+    height: fit-content;
+    z-index: 10;
+    padding: 24px 28px;
+    border-radius: var(--radius-lg);
+    background: rgba(18, 20, 26, 0.72);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    text-align: center;
+    color: #F4F5F7;
+  }
+  .preview-empty .btn { margin: 16px auto 0; }
+  .preview-empty-icon {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 12px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    color: var(--accent);
+  }
+  .preview-empty h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+  #mac-camera { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.10); color: var(--accent); }
+  #apple-missing { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.10); }
+  #apple-missing .btn { width: fit-content; }
+  .preview-empty p { margin: 0; font-size: 12px; line-height: 1.5; color: #9CA3AF; }
+
+  /* ── Telemetry Strip (6 glass cards) ────────────────────────────────── */
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .metric-card {
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--glass-surface);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .metric-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .metric-value {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Compact Events Strip ───────────────────────────────────────────── */
+  .events-bar {
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: var(--glass-surface);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .events-head {
+    height: 30px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .events-head:hover { background: var(--glass-input); }
+  .events-latest {
+    flex: 1;
+    margin: 0 12px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #events {
+    margin: 0;
+    padding: 6px 12px 10px;
+    max-height: 84px;
+    overflow-y: auto;
+    border-top: 1px solid var(--glass-stroke);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+  }
+
+  /* ── Glass Modal Sheets (Upgrade & Settings) ────────────────────────── */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(6, 7, 10, 0.56);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fade-in 180ms var(--ease-std);
+  }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal-sheet {
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    border-radius: var(--radius-xl);
+    background: var(--glass-sheet);
+    backdrop-filter: blur(40px) saturate(180%);
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    border: 1px solid var(--glass-stroke-strong);
+    box-shadow: var(--shadow-lg);
+    padding: 24px;
+    animation: sheet-in 260ms var(--ease-exp);
+  }
+  @keyframes sheet-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.985); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .modal-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+  .modal-sub {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+
+
+  .license-input-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .glass-input {
+    flex: 1;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+  }
+  .glass-input:focus { border-color: var(--accent-stroke); }
+
+  .settings-group {
+    padding: 11px 14px;
+    border-radius: var(--radius-md);
+    background: var(--glass-input);
+    border: 1px solid var(--glass-stroke);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-bottom: 10px;
+  }
+  .settings-group-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    margin: 0 0 2px;
+  }
+  .diag-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+  }
+  .diag-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  #modal-settings .modal-sheet {
+    max-width: 640px;
+    padding: 16px 20px;
+  }
+  #modal-settings .modal-header {
+    margin-bottom: 10px;
+  }
+  #modal-settings .modal-title {
+    font-size: 17px;
+  }
+  #modal-settings .modal-sub {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  #modal-settings .settings-group {
+    padding: 9px 12px;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  #modal-settings .glass-input,
+  #modal-settings #btn-save-token {
+    height: 30px !important;
+  }
+  /* The mono font has no Arabic: letters came out disconnected. */
+  [dir="rtl"] .state-pill, [dir="rtl"] #m-thermal, [dir="rtl"] #events-caret { font-family: var(--font-sans) !important; letter-spacing: 0; }
+
+  /* ── One controls page ──────────────────────────────────────────────── */
+  .topbar-actions { display: flex; gap: 8px; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .section > summary { cursor: pointer; padding: 4px 4px 8px; font-size: 11.5px; letter-spacing: 0; text-transform: none; color: var(--text-secondary); list-style: none; }
+  .section > summary::-webkit-details-marker { display: none; }
+  .section > summary::after { content: '+'; margin-inline-start: auto; font-size: 14px; color: var(--text-tertiary); }
+  .section[open] > summary::after { content: '−'; }
+  .connect-first { margin: 4px; padding: 12px; border-radius: var(--radius-md); background: var(--glass-input); color: var(--text-secondary); font-size: 12.5px; }
+  .detail { display: flex; flex-direction: column; gap: 12px; }
+  .detail:empty { display: none; }
+  .hint { margin: 0; font-size: 11px; line-height: 1.5; color: var(--text-tertiary); }
+  .chip-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .chip:disabled { opacity: 0.45; cursor: not-allowed; text-decoration: line-through; }
+  .chip-small { height: 20px; padding: 0 7px; font-size: 10.5px; }
+  .quality-value { display: flex; align-items: center; gap: 8px; }
+  .chip.busy { color: var(--accent); border-color: var(--accent-stroke); animation: pulse 900ms ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.45; } }
+  .applying .chip, .applying .glass-range { pointer-events: none; }
+  .measured { min-height: 18px; font-size: 12px; font-weight: 500; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+  .measured.ok { color: var(--sem-ok); }
+  .unsupported { flex-wrap: wrap; }
+  .unsupported .control-label-strong { opacity: 0.5; }
+  .unsupported-note { flex-basis: 100%; font-size: 11px; color: var(--sem-warn); }
+  .saved-preset { display: grid; grid-template-columns: 1fr 30px; gap: 6px; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 80; max-width: min(560px, calc(100% - 40px)); padding: 11px 16px; border-radius: var(--radius-md); background: var(--bg-elevated); border: 1px solid var(--sem-warn); box-shadow: var(--shadow-lg); font-size: 12.5px; }
+  .toast.ok { border-color: var(--sem-ok); }
+  .toast.error { border-color: var(--sem-danger); }
+  .license-sheet { max-width: 440px; }
+  .license-buy { width: 100%; height: 40px; font-size: 13.5px; margin-bottom: 18px; }
+  .license-msg { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+  .license-msg.error { color: var(--sem-danger); }
+  /* Locked: the top bar stays for language, theme and settings-free context. */
+  #license-view.locked { inset: 52px 0 0; background: var(--bg-canvas); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+  @media (max-width: 960px) {
+    .sidebar { width: 292px; }
+    .telemetry-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
 </style>
 </head>
-<body class="bg-zinc-100 text-zinc-900 dark:bg-[#0b0b0d] dark:text-zinc-100 antialiased">
+<body>
 
-<div class="flex h-screen flex-col">
+<div class="app-shell">
 
-  <!-- ── top bar ─────────────────────────────────────────────────────── -->
-  <header class="flex shrink-0 items-center gap-3 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
-    <div>
-      <div class="text-sm font-semibold leading-tight">Webcamo</div>
-      <div class="flex items-center gap-1.5">
-        <span id="badge-platform" class="hidden rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-600 dark:text-blue-400"></span>
-        <div id="device-name" class="text-[11px] leading-tight text-zinc-500">no device</div>
+  <!-- ── Top Glass Bar ────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="3.2"/>
+          <line x1="12" y1="3" x2="12" y2="6.2"/>
+          <line x1="19.8" y1="7.5" x2="17" y2="9.1"/>
+          <line x1="19.8" y1="16.5" x2="17" y2="14.9"/>
+          <line x1="12" y1="21" x2="12" y2="17.8"/>
+          <line x1="4.2" y1="16.5" x2="7" y2="14.9"/>
+          <line x1="4.2" y1="7.5" x2="7" y2="9.1"/>
+        </svg>
       </div>
+      <span class="brand-name">Webcamo</span>
     </div>
 
-    <span id="pill-state" class="rounded-full px-2.5 py-1 text-[11px] font-medium">—</span>
-    <span id="pill-degraded" class="hidden rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">degraded</span>
+    <button id="btn-devices" class="device-pill" title="Connection &amp; devices">
+      <span id="device-dot" class="status-dot"></span>
+      <svg id="transport-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-secondary);flex-shrink:0">
+        <path d="M12 2v14"/><path d="m8 6 4-4 4 4"/><circle cx="12" cy="19" r="3"/>
+      </svg>
+      <span id="device-name" class="device-label">No device connected</span>
+    </button>
 
-    <!-- The numbers people actually trust: measured, not requested. -->
-    <div class="ml-auto flex items-center gap-4 text-right">
-      <div>
-        <div id="hud-res" class="text-xs font-semibold tabular-nums">—</div>
-        <div id="hud-fps" class="text-[11px] leading-tight text-zinc-500 tabular-nums">— fps</div>
+    <span id="pill-state" class="state-pill offline">NO_DEVICE</span>
+    <span id="pill-degraded" class="state-pill degraded hidden" data-i18n="degraded"></span>
+
+    <div class="topbar-right">
+      <button id="btn-trial" class="plan-btn hidden"></button>
+      <div id="topbar-actions" class="topbar-actions">
+      <button id="btn-start" class="btn btn-primary" data-i18n="start">Start</button>
+      <button id="btn-stop" class="btn btn-glass" data-i18n="stop">Stop</button>
       </div>
-      <button id="btn-start" class="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-500">Start</button>
-      <button id="btn-stop"  class="rounded-lg bg-zinc-200 px-3.5 py-1.5 text-xs font-semibold hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700">Stop</button>
-      <button id="btn-lang"  class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs dark:border-zinc-700" title="Toggle language">AR</button>
-      <button id="btn-theme" class="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs dark:border-zinc-700" title="Light / dark">◐</button>
+
+      <button id="btn-settings" class="btn-icon" data-i18n-title="settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+      </button>
+
+      <button id="btn-lang" class="btn-icon mono" style="font-size:10.5px;font-weight:700;width:32px" title="Toggle English / Arabic">AR</button>
+
+      <button id="btn-theme" class="btn-icon" title="Switch light / dark theme" aria-label="Theme">
+        <svg id="icon-theme-sun" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+        </svg>
+        <svg id="icon-theme-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+      </button>
     </div>
   </header>
 
-  <div class="flex min-h-0 flex-1">
+  <!-- ── Main Workspace ───────────────────────────────────────────────── -->
+  <div id="workspace" class="workspace">
 
-    <!-- ── left: every control ───────────────────────────────────────── -->
-    <aside class="w-[320px] shrink-0 overflow-y-auto border-r border-zinc-200 p-3 dark:border-zinc-800">
+    <!-- ── Left Glass Inspector ───────────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="sidebar-scroll">
+        <p id="connect-first" class="connect-first" data-i18n="connectFirst"></p>
 
-      <section class="mb-4">
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Camera</h2>
-        <div class="space-y-3 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <label class="block">
-            <span class="mb-1 block text-xs text-zinc-500">Lens</span>
-            <select id="c-lens" class="w-full rounded-lg border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"></select>
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-xs text-zinc-500">Resolution</span>
-            <select id="c-res" class="w-full rounded-lg border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"></select>
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-xs text-zinc-500">Frame rate</span>
-            <select id="c-fps" class="w-full rounded-lg border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700"></select>
-          </label>
-          <label class="block">
-            <span class="mb-1 flex justify-between text-xs text-zinc-500"><span>Zoom</span><span id="v-zoom" class="tabular-nums">1.0×</span></span>
-            <input type="range" id="c-zoom" class="w-full" min="1" max="8" step="0.1" />
-          </label>
-          <label class="block">
-            <span class="mb-1 flex justify-between text-xs text-zinc-500"><span>Bitrate</span><span id="v-bitrate" class="tabular-nums">—</span></span>
-            <input type="range" id="c-bitrate" class="w-full" min="1000000" max="20000000" step="500000" />
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-xs text-zinc-500">Rotation</span>
-            <select id="c-rotation" class="w-full rounded-lg border border-zinc-300 bg-transparent px-2 py-1.5 text-sm dark:border-zinc-700">
-              <option value="0">0° (Landscape)</option>
-              <option value="90">90° (Portrait CW)</option>
-              <option value="180">180° (Upside Down)</option>
-              <option value="270">270° (Portrait CCW)</option>
-            </select>
-          </label>
-          <div class="flex items-center justify-between text-sm"><span>Mirror</span><input type="checkbox" id="c-mirror" class="h-4 w-4 accent-blue-600" /></div>
-          <div class="flex items-center justify-between text-sm"><span>Torch</span><input type="checkbox" id="c-torch" class="h-4 w-4 accent-blue-600" /></div>
-          <div class="flex items-center justify-between text-sm"><span>HDR</span><input type="checkbox" id="c-hdr" class="h-4 w-4 accent-blue-600" /></div>
-        </div>
-      </section>
+        <details class="section" data-section="picture" open data-needs-phone id="picture">
+          <summary class="section-title"><span data-i18n="secPicture"></span></summary>
+          <div class="glass-card">
+              <div id="measured" class="measured" role="status" aria-live="polite"></div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="lens"></span></div>
+                <div id="lens" class="chip-row"></div>
+                <p id="lens-note" class="hint struck" data-i18n="struckNote"></p>
+              </div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="resolution"></span></div>
+                <div id="resolution" class="chip-grid-3"></div>
+              </div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="frameRate"></span></div>
+                <div id="fps" class="chip-grid-4"></div>
+              </div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="stabilization"></span></div>
+                <div id="stabilization" class="chip-grid-3"></div>
+                <p id="stabilization-note" class="hint struck" data-i18n="struckNote"></p>
+              </div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="quality"></span><span class="quality-value"><button id="btn-auto-bitrate" type="button" class="chip chip-small" data-i18n="auto"></button><span id="v-bitrate" class="control-val" dir="ltr"></span></span></div>
+                <input type="range" id="c-bitrate" class="glass-range" min="1000000" max="40000000" step="1000000" />
+              </div>
+          </div>
+        </details>
 
-      <section class="mb-4">
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Background blur</h2>
-        <div class="space-y-3 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="flex items-center justify-between text-sm"><span>Enabled</span><input type="checkbox" id="c-blur" class="h-4 w-4 accent-blue-600" /></div>
-          <label class="block">
-            <span class="mb-1 flex justify-between text-xs text-zinc-500"><span>Intensity</span><span id="v-blur" class="tabular-nums">—</span></span>
-            <input type="range" id="c-blur-amt" class="w-full" min="0" max="1" step="0.05" />
-          </label>
-          <p id="blur-warn" class="hidden text-[11px] leading-snug text-amber-600 dark:text-amber-400">
-            Segmentation runs per frame on the phone. If the frame rate drops below the target, lower the resolution or turn blur off.
-          </p>
-        </div>
-      </section>
+        <details class="section" data-section="framing" open data-needs-phone>
+          <summary class="section-title"><span data-i18n="secFraming"></span></summary>
+          <div class="glass-card">
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="zoom"></span><span id="v-zoom" class="control-val" dir="ltr"></span></div>
+                <input type="range" id="c-zoom" class="glass-range" min="1" max="8" step="0.1" />
+              </div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="rotation"></span></div>
+                <div id="rotation" class="chip-grid-4"></div>
+              </div>
+              <div class="control-row">
+                <span class="control-label-strong" data-i18n="mirror"></span>
+                <label class="switch"><input type="checkbox" id="c-mirror" /><span class="switch-track"></span></label>
+              </div>
+          </div>
+        </details>
 
-      <section class="mb-4">
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Cinematic</h2>
-        <div class="space-y-3 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="flex items-center justify-between text-sm"><span>Enabled</span><input type="checkbox" id="c-cine" class="h-4 w-4 accent-blue-600" /></div>
-          <label class="block">
-            <span class="mb-1 flex justify-between text-xs text-zinc-500"><span>Aperture</span><span id="v-aperture" class="tabular-nums">—</span></span>
-            <input type="range" id="c-aperture" class="w-full" min="1" max="16" step="0.1" />
-          </label>
-          <div id="cine-support" class="text-[11px] text-zinc-500"></div>
-        </div>
-      </section>
+        <details class="section" data-section="exposure" open data-needs-phone>
+          <summary class="section-title"><span data-i18n="secExposure"></span></summary>
+          <div class="glass-card">
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="expBias"></span><span id="v-ev" class="control-val" dir="ltr"></span></div>
+                <input type="range" id="c-ev" class="glass-range" min="-2" max="2" step="0.1" />
+              </div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="locks"></span></div>
+                <div id="locks" class="chip-grid-3"></div>
+              </div>
+              <div class="control-row" id="row-torch">
+                <span class="control-label-strong" data-i18n="torch"></span>
+                <label class="switch"><input type="checkbox" id="c-torch" /><span class="switch-track"></span></label>
+              </div>
+          </div>
+        </details>
 
-      <section class="mb-4">
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Audio</h2>
-        <div class="space-y-3 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="flex items-center justify-between text-sm"><span>Microphone</span><input type="checkbox" id="c-audio" class="h-4 w-4 accent-blue-600" /></div>
-          <div class="flex justify-between text-xs text-zinc-500"><span>Sink</span><span id="v-sink" class="truncate">—</span></div>
-        </div>
-      </section>
+        <details class="section" data-section="look" open>
+          <summary class="section-title"><span data-i18n="secLook"></span></summary>
+          <div class="glass-card">
+              <div id="luts" class="chip-grid-3"></div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="contrast"></span><span id="v-contrast" class="control-val" dir="ltr"></span></div>
+                <input type="range" id="c-contrast" class="glass-range" min="-30" max="40" step="2" />
+              </div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="saturation"></span><span id="v-saturation" class="control-val" dir="ltr"></span></div>
+                <input type="range" id="c-saturation" class="glass-range" min="-100" max="50" step="5" />
+              </div>
+              <div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="warmth"></span><span id="v-warmth" class="control-val" dir="ltr"></span></div>
+                <input type="range" id="c-warmth" class="glass-range" min="3200" max="7000" step="100" />
+              </div>
+              <div class="control-row">
+                <span class="control-label-strong" data-i18n="studioLight"></span>
+                <label class="switch"><input type="checkbox" id="c-studio" /><span class="switch-track"></span></label>
+              </div>
+              <div id="studio-detail" class="detail"><div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="keyLight"></span><span id="v-key-light" class="control-val" dir="ltr"></span></div>
+                <input type="range" id="c-key-light" class="glass-range" min="0" max="100" step="5" />
+              </div><div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="vignette"></span><span id="v-vignette" class="control-val" dir="ltr"></span></div>
+                <input type="range" id="c-vignette" class="glass-range" min="0" max="100" step="5" />
+              </div></div>
+              <div data-needs-phone class="detail"><div class="control-row" id="row-blur">
+                <span class="control-label-strong" data-i18n="blur"></span>
+                <label class="switch"><input type="checkbox" id="c-blur" /><span class="switch-track"></span></label>
+              </div><div id="blur-detail" class="detail"><div class="control-block">
+                <div class="control-row"><span class="control-label" data-i18n="blurAmount"></span><span id="v-blur-amount" class="control-val" dir="ltr"></span></div>
+                <input type="range" id="c-blur-amount" class="glass-range" min="0" max="1" step="0.05" />
+              </div><p class="hint" data-i18n="blurHint"></p></div></div>
+              <button id="btn-reset-look" type="button" class="btn btn-glass" data-i18n="reset"></button>
+          </div>
+        </details>
 
-      <section>
-        <h2 class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Output</h2>
-        <div class="space-y-2 rounded-xl bg-white p-3 text-xs shadow-sm dark:bg-zinc-900/70">
-          <div class="flex justify-between"><span class="text-zinc-500">Profile</span><span id="v-profile">—</span></div>
-          <div class="flex justify-between"><span class="text-zinc-500">Video device</span><span id="v-video">—</span></div>
-          <div><span class="text-zinc-500">Direct URL</span><code id="v-url" class="mt-1 block break-all rounded bg-zinc-100 p-1.5 text-[10px] dark:bg-black/40">—</code></div>
-        </div>
-      </section>
+        <details class="section" data-section="presets">
+          <summary class="section-title"><span data-i18n="secPresets"></span></summary>
+          <div class="glass-card">
+              <div id="presets" class="chip-grid-2"></div>
+              <div id="saved-presets" class="detail"></div>
+              <form id="preset-form" class="license-input-row" data-needs-phone>
+                <input id="preset-name" class="glass-input" maxlength="40" data-i18n-ph="presetName" autocomplete="off" />
+                <button type="submit" class="btn btn-glass" data-i18n="save"></button>
+              </form>
+          </div>
+        </details>
+
+        <details class="section" data-section="output">
+          <summary class="section-title"><span data-i18n="secOutput"></span></summary>
+          <div class="glass-card">
+              <div class="control-row"><span class="control-label" data-i18n="virtualCamera"></span><span id="v-video" class="control-val"></span></div>
+              <div class="control-block">
+                <span class="control-label" data-i18n="streamUrl"></span>
+                <div class="code-box" dir="ltr"><code id="v-url"></code><button id="btn-copy-url" type="button" class="btn btn-glass" style="height:22px;padding:0 8px;font-size:10.5px" data-i18n="copy"></button></div>
+              </div>
+          </div>
+        </details>
+
+      </div>
     </aside>
 
-    <!-- ── right: preview + measured numbers ─────────────────────────── -->
-    <main class="flex min-w-0 flex-1 flex-col p-4">
-      <div class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-black">
-        <video id="preview-vid" class="hidden h-full w-full object-contain" autoplay muted playsinline></video>
-        <img id="preview" class="hidden max-h-full max-w-full object-contain" alt="camera preview" />
-        <div id="preview-off" class="px-8 text-center">
-          <div class="text-sm text-zinc-400">Preview is off</div>
-          <p id="preview-note" class="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-zinc-500">
-            The preview shows the virtual camera, exactly what your call sees,
-            without taking the stream away from it.
-          </p>
-          <button id="btn-preview" class="mt-3 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500">Show preview</button>
+    <!-- ── Right Main Stage ───────────────────────────────────────────── -->
+    <main class="stage-column">
+
+      <!-- Optical Camera Viewport -->
+      <div id="viewport" class="viewport">
+        <div class="viewport-media-wrap">
+          <video id="preview-vid" class="hidden" autoplay muted playsinline></video>
+          <div id="thirds-grid" class="thirds-grid"></div>
         </div>
-        <button id="btn-preview-off" class="absolute right-3 top-3 hidden rounded-lg bg-black/60 px-2.5 py-1 text-xs text-white backdrop-blur">Hide</button>
+
+        <!-- Focus Reticle -->
+        <div id="focus-reticle" class="focus-reticle">
+          <span class="focus-reticle-tag">AF</span>
+        </div>
+
+        <!-- Floating Top-Left Live HUD -->
+        <div class="hud-pill hud-top-left">
+          <span id="hud-live-dot" class="status-dot"></span>
+          <span id="hud-live-text"></span>
+          <span class="hud-sep"></span>
+          <span id="hud-format" class="mono" dir="ltr">—</span>
+        </div>
+
+        <!-- Floating Top-Right Actions -->
+        <div class="hud-top-right">
+          <button id="btn-grid" class="hud-pill hud-btn" data-i18n-title="grid">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>
+            </svg>
+            <span data-i18n="grid"></span>
+          </button>
+          <button id="btn-preview-off" class="hud-pill hud-btn hidden" data-i18n="hide"></button>
+        </div>
+
+        <!-- Preview Off / Empty State -->
+        <div id="preview-off" class="preview-empty">
+          <div class="preview-empty-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+              <circle cx="12" cy="13" r="3"/>
+            </svg>
+          </div>
+          <h3 id="preview-title"></h3>
+          <p id="preview-note"></p>
+          <p id="mac-camera" class="hidden"></p>
+          <div id="apple-missing" class="hidden">
+            <p data-i18n="appleMissing"></p>
+            <a class="btn" href="https://apps.microsoft.com/detail/9np83lwlpz9k" target="_blank" rel="noopener" data-i18n="appleMissingGet"></a>
+          </div>
+          <button id="btn-preview" class="btn btn-primary hidden" data-i18n="showPreview"></button>
+        </div>
       </div>
 
-      <!-- Measured values, deliberately separate from the controls above so a
-           requested setting is never mistaken for what is actually happening. -->
-      <div class="mt-4 grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Actual FPS</div><div id="m-fps" class="text-lg font-semibold tabular-nums">—</div>
+      <!-- Measured Telemetry Cards -->
+      <div class="telemetry-grid">
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mRes"></div>
+          <div id="m-res" class="metric-value" dir="ltr">—</div>
         </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Actual size</div><div id="m-res" class="text-lg font-semibold tabular-nums">—</div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mFps"></div>
+          <div id="m-fps" class="metric-value" dir="ltr">—</div>
         </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Bitrate</div><div id="m-bitrate" class="text-lg font-semibold tabular-nums">—</div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mOutput"></div>
+          <div id="m-output" class="metric-value" dir="ltr">—</div>
         </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Dropped</div><div id="m-dropped" class="text-lg font-semibold tabular-nums">—</div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mBitrate"></div>
+          <div id="m-bitrate" class="metric-value" dir="ltr">—</div>
         </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Thermal</div><div id="m-thermal" class="text-lg font-semibold">—</div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mThermal"></div>
+          <div id="m-thermal" class="metric-value">—</div>
         </div>
-        <div class="rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-          <div class="text-[11px] text-zinc-500">Battery</div><div id="m-battery" class="text-lg font-semibold tabular-nums">—</div>
+        <div class="metric-card">
+          <div class="metric-label" data-i18n="mBattery"></div>
+          <div id="m-battery" class="metric-value" dir="ltr">—</div>
         </div>
       </div>
 
-      <div class="mt-3 shrink-0 rounded-xl bg-white p-3 shadow-sm dark:bg-zinc-900/70">
-        <div class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Events</div>
-        <pre id="events" class="max-h-24 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400"></pre>
+      <!-- Compact Collapsible Events Strip -->
+      <div class="events-bar">
+        <div id="events-toggle" class="events-head">
+          <span class="section-title" data-i18n="events"></span>
+          <span id="events-latest" class="events-latest"></span>
+          <span id="events-caret" class="mono" style="font-size:10px;color:var(--text-tertiary)" data-i18n="expand"></span>
+        </div>
+        <pre id="events" class="hidden"></pre>
       </div>
     </main>
   </div>
 </div>
 
-<script>
-const $ = (id) => document.getElementById(id);
-const j = (r) => r.json();
-let caps = null, settings = null, status = null;
-let suppress = false;            // ignore change events while repainting
+<!-- ── Trial and lock view ───────────────────────────────────────────────── -->
+<div id="license-view" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="license-title">
+  <div class="modal-sheet license-sheet">
+    <div class="modal-header">
+      <div>
+        <h2 id="license-title" class="modal-title"></h2>
+        <p id="license-sub" class="modal-sub"></p>
+        <p id="license-call" class="modal-sub hidden" data-i18n="lockedCall"></p>
+      </div>
+      <button id="btn-license-close" class="btn-icon" data-i18n-title="hide"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <button id="btn-buy" class="btn btn-primary license-buy" data-i18n="buy"></button>
+    <form id="license-form">
+      <label class="control-label" for="license-key" data-i18n="keyLabel"></label>
+      <div class="license-input-row">
+        <input id="license-key" class="glass-input" dir="ltr" data-i18n-ph="keyPlaceholder" autocomplete="off" spellcheck="false" />
+        <button id="btn-activate" type="submit" class="btn btn-glass" data-i18n="activate"></button>
+      </div>
+      <div id="license-msg" class="license-msg" role="status"></div>
+    </form>
+  </div>
+</div>
 
-// ── theme ────────────────────────────────────────────────────────────────
-const applyTheme = (t) => {
-  document.documentElement.classList.toggle('dark', t === 'dark');
-  localStorage.setItem('theme', t);
-};
-applyTheme(localStorage.getItem('theme') || 'dark');
-$('btn-theme').onclick = () =>
-  applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+<!-- ── Settings ──────────────────────────────────────────────────────────── -->
+<div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2 id="settings-title" class="modal-title" data-i18n="settingsTitle"></h2>
+      <button id="btn-close-settings" class="btn-icon" data-i18n-title="hide"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="settings-group">
+      <div class="diag-row"><span data-i18n="phone"></span><span id="set-device" class="diag-meta"></span></div>
+      <div class="diag-row"><span data-i18n="usbTunnel"></span><span class="diag-meta"><span id="set-link-dot" class="status-dot"></span><span id="set-link"></span></span></div>
+      <div class="diag-row"><span data-i18n="virtualCamera"></span><span class="diag-meta"><span id="set-camera-dot" class="status-dot"></span><span id="set-camera"></span></span></div>
+      <div class="control-block">
+        <div class="control-row"><span class="control-label" data-i18n="pairing"></span><span class="hint" data-i18n="pairingHint"></span></div>
+        <div class="license-input-row" style="margin-top:0">
+          <input id="cfg-token" class="glass-input" dir="ltr" />
+          <button id="btn-save-token" class="btn btn-glass" data-i18n="save"></button>
+        </div>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="control-row">
+        <div><div class="control-label-strong" data-i18n="autoStart"></div><div class="hint" data-i18n="autoStartHint"></div></div>
+        <label class="switch"><input type="checkbox" id="cfg-autostart" /><span class="switch-track"></span></label>
+      </div>
+      <div class="control-row">
+        <div><div class="control-label-strong" data-i18n="direct"></div><div class="hint" data-i18n="directHint"></div></div>
+        <label class="switch"><input type="checkbox" id="cfg-direct" /><span class="switch-track"></span></label>
+      </div>
+      <div class="control-row">
+        <span class="control-label-strong" data-i18n="logLevel"></span>
+        <select id="cfg-loglevel" class="glass-select" style="width:128px;height:28px;font-size:12px">
+          <option value="info">info</option><option value="debug">debug</option><option value="warn">warn</option><option value="error">error</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-group" style="margin-bottom:0">
+      <div class="diag-row"><span data-i18n="license"></span><span id="set-license" class="diag-meta"></span></div>
+      <button id="btn-deactivate" class="btn btn-danger-soft hidden" data-i18n="deactivate"></button>
+    </div>
+  </div>
+</div>
 
-// ── language ─────────────────────────────────────────────────────────────
-const applyLang = (l) => {
-  document.documentElement.lang = l;
-  document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
-  localStorage.setItem('lang', l);
-  const btn = $('btn-lang');
-  if (btn) btn.textContent = l === 'ar' ? 'EN' : 'AR';
-};
-applyLang(localStorage.getItem('lang') || 'en');
-const btnLang = $('btn-lang');
-if (btnLang) {
-  btnLang.onclick = () =>
-    applyLang(document.documentElement.lang === 'ar' ? 'en' : 'ar');
-}
+<div id="toast" class="toast hidden" role="alert"></div>
 
-// ── helpers ──────────────────────────────────────────────────────────────
-const fill = (el, items, value) => {
-  el.innerHTML = '';
-  for (const it of items) {
-    const o = document.createElement('option');
-    o.value = it.value; o.textContent = it.label;
-    if (String(it.value) === String(value)) o.selected = true;
-    el.appendChild(o);
-  }
-};
-const mbps = (bits) => (bits / 1e6).toFixed(2) + ' Mbps';
-
-async function patch(body) {
-  const res = await fetch('/api/settings', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) { log('rejected: ' + (await res.text()).slice(0, 120)); return; }
-  // The phone returns the FULL effective settings — a 4K60 request can come
-  // back as 4K30. Always repaint from the response, never from the input.
-  settings = await res.json();
-  paintSettings();
-}
-
-const log = (line) => {
-  const el = $('events');
-  el.textContent = new Date().toLocaleTimeString() + '  ' + line + '\n' + el.textContent;
-};
-
-// ── painting ─────────────────────────────────────────────────────────────
-function paintSettings() {
-  if (!settings || !caps) return;
-  suppress = true;
-
-  fill($('c-lens'), caps.lenses.map((l) => ({ value: l.id, label: l.label })), settings.lens);
-
-  const modes = caps.resolutions;
-  fill($('c-res'),
-    modes.map((r) => ({ value: `${r.width}x${r.height}`, label: `${r.height}p` })),
-    `${settings.resolution.width}x${settings.resolution.height}`);
-
-  // Only offer frame rates the CHOSEN resolution can actually do, so the UI
-  // cannot request 60 at a size that caps at 30.
-  const mode = modes.find((r) => r.width === settings.resolution.width
-                              && r.height === settings.resolution.height);
-  const maxFps = mode?.maxFps ?? 30;
-  fill($('c-fps'),
-    [24, 30, 60, 120].filter((f) => f <= maxFps).map((f) => ({ value: f, label: f + ' fps' })),
-    settings.fps);
-
-  const lens = caps.lenses.find((l) => l.id === settings.lens);
-  $('c-zoom').min = lens?.minZoom ?? 1;
-  $('c-zoom').max = lens?.maxZoom ?? 8;
-  $('c-zoom').value = settings.zoom;
-  $('v-zoom').textContent = Number(settings.zoom).toFixed(1) + '×';
-
-  $('c-bitrate').value = settings.bitrate;
-  $('v-bitrate').textContent = mbps(settings.bitrate);
-
-  $('c-rotation').value = String(settings.rotation ?? 0);
-  $('c-mirror').checked = settings.mirror;
-  $('c-torch').checked = settings.torch;
-  $('c-hdr').checked = settings.hdr;
-  $('c-hdr').disabled = !caps.hdr;
-
-  $('c-blur').checked = settings.blurFallback.enabled;
-  $('c-blur-amt').value = settings.blurFallback.intensity;
-  $('c-blur-amt').disabled = !settings.blurFallback.enabled;
-  $('v-blur').textContent = Math.round(settings.blurFallback.intensity * 100) + '%';
-  $('blur-warn').classList.toggle('hidden', !settings.blurFallback.enabled);
-
-  $('c-cine').checked = settings.cinematic.enabled;
-  $('c-cine').disabled = !caps.cinematic.supported;
-  $('c-aperture').value = settings.cinematic.aperture;
-  $('c-aperture').disabled = !settings.cinematic.enabled;
-  $('v-aperture').textContent = 'f/' + Number(settings.cinematic.aperture).toFixed(1);
-  $('cine-support').textContent = caps.cinematic.supported
-    ? `tier ${caps.cinematic.tier} · up to ${caps.cinematic.maxFps} fps`
-    : 'not supported on this device';
-
-  $('c-audio').checked = settings.audio.enabled;
-
-  // Header shows what the phone accepted, not what was asked for.
-  $('hud-res').textContent = `${settings.resolution.width}×${settings.resolution.height}`;
-  suppress = false;
-}
-
-function paintStatus() {
-  if (!status) return;
-  const s = status.state;
-  const tone = s === 'STREAMING' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-             : s === 'NO_DEVICE' ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-             : 'bg-amber-500/15 text-amber-600 dark:text-amber-400';
-  $('pill-state').className = 'rounded-full px-2.5 py-1 text-[11px] font-medium ' + tone;
-  $('pill-state').textContent = s;
-  $('pill-degraded').classList.toggle('hidden', !status.degraded);
-
-  const dev = status.device;
-  const badge = $('badge-platform');
-  if (dev) {
-    const isAndroid = dev.platform === 'android' || (dev.ios && String(dev.ios).startsWith('Android'));
-    const osTag = isAndroid ? dev.ios : `iOS ${dev.ios}`;
-    $('device-name').textContent = `${dev.name} · ${osTag}`;
-    if (badge) {
-      badge.textContent = isAndroid ? 'Android' : 'iOS';
-      badge.classList.remove('hidden');
-    }
-  } else {
-    $('device-name').textContent = 'no device';
-    if (badge) badge.classList.add('hidden');
-  }
-
-  $('v-profile').textContent = status.directMode ? `${status.profile} (direct)` : status.profile;
-  $('v-video').textContent = status.video.exists ? (status.video.label || status.video.path) : 'missing';
-  $('v-url').textContent = status.streamUrl;
-  $('v-sink').textContent = status.audio.monitor;
-}
-
-function paintTelemetry(t) {
-  if (!t) return;
-  // Measured frame rate from the pipeline, which is why it can disagree with
-  // the requested setting — that disagreement is the useful signal.
-  $('m-fps').textContent = (t.fps ?? 0).toFixed(1);
-  $('hud-fps').textContent = (t.fps ?? 0).toFixed(0) + ' fps';
-  $('m-bitrate').textContent = mbps(t.bitrate ?? 0);
-  $('m-dropped').textContent = `${t.droppedFrames ?? 0}/${t.droppedSegments ?? 0}`;
-  $('m-thermal').textContent = t.thermalState ?? '—';
-  $('m-battery').textContent = t.battery == null ? '—' : Math.round(t.battery * 100) + '%';
-  $('m-res').textContent = settings
-    ? `${settings.resolution.width}×${settings.resolution.height}` : '—';
-}
-
-// ── inputs ───────────────────────────────────────────────────────────────
-const on = (id, ev, fn) => $(id).addEventListener(ev, (e) => { if (!suppress) fn(e); });
-
-on('c-lens', 'change', (e) => patch({ lens: e.target.value }));
-on('c-res', 'change', (e) => {
-  const [width, height] = e.target.value.split('x').map(Number);
-  patch({ resolution: { width, height } });
-});
-on('c-fps', 'change', (e) => patch({ fps: Number(e.target.value) }));
-on('c-zoom', 'change', (e) => patch({ zoom: Number(e.target.value) }));
-on('c-zoom', 'input', (e) => { $('v-zoom').textContent = Number(e.target.value).toFixed(1) + '×'; });
-on('c-bitrate', 'change', (e) => patch({ bitrate: Number(e.target.value) }));
-on('c-bitrate', 'input', (e) => { $('v-bitrate').textContent = mbps(Number(e.target.value)); });
-on('c-rotation', 'change', (e) => patch({ rotation: Number(e.target.value) }));
-on('c-mirror', 'change', (e) => patch({ mirror: e.target.checked }));
-on('c-torch', 'change', (e) => patch({ torch: e.target.checked }));
-on('c-hdr', 'change', (e) => patch({ hdr: e.target.checked }));
-on('c-blur', 'change', (e) => patch({ blurFallback: { enabled: e.target.checked } }));
-on('c-blur-amt', 'change', (e) => patch({ blurFallback: { intensity: Number(e.target.value) } }));
-on('c-blur-amt', 'input', (e) => { $('v-blur').textContent = Math.round(e.target.value * 100) + '%'; });
-on('c-cine', 'change', (e) => patch({ cinematic: { enabled: e.target.checked } }));
-on('c-aperture', 'change', (e) => patch({ cinematic: { aperture: Number(e.target.value) } }));
-on('c-aperture', 'input', (e) => { $('v-aperture').textContent = 'f/' + Number(e.target.value).toFixed(1); });
-on('c-audio', 'change', (e) => patch({ audio: { enabled: e.target.checked } }));
-
-$('btn-start').onclick = async () => { await fetch('/api/stream/start', { method: 'POST' }); refresh(); };
-$('btn-stop').onclick  = async () => { await fetch('/api/stream/stop',  { method: 'POST' }); refresh(); };
-
-// Preview. Preferred source: the virtual camera itself (what OBS, Meet and
-// Zoom see). Reading it does not touch the phone, unlike /stream.mjpeg, which
-// takes the phone's single stream slot and kicks the virtual camera off it.
-let previewStream = null;
-const PREVIEW_KEY = 'webcamo.preview';
-const savePreviewChoice = (v) => { try { localStorage.setItem(PREVIEW_KEY, v); } catch {} };
-const previewWanted = () => { try { return localStorage.getItem(PREVIEW_KEY) !== 'off'; } catch { return true; } };
-
-async function virtualCameraStream() {
-  if (!navigator.mediaDevices?.getUserMedia) return null;
-  const wanted = (status?.video?.label || 'Mobile Webcam').toLowerCase();
-  const match = (d) => d.kind === 'videoinput'
-    // OBS Virtual Camera is the macOS route when the Webcamo extension isn't installed.
-    && (d.label.toLowerCase().includes(wanted) || /webcamo|mobile webcam|obs virtual camera/i.test(d.label));
-  let devices = await navigator.mediaDevices.enumerateDevices();
-  if (!devices.some((d) => d.label)) {
-    // Labels appear only after a permission grant.
-    const probe = await navigator.mediaDevices.getUserMedia({ video: true }).catch(() => null);
-    probe?.getTracks().forEach((t) => t.stop());
-    devices = await navigator.mediaDevices.enumerateDevices();
-  }
-  const dev = devices.find(match);
-  if (!dev) return null;
-  return navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: dev.deviceId } } }).catch(() => null);
-}
-
-const showPreview = async (on, { allowPhoneStream = true } = {}) => {
-  const img = $('preview'), vid = $('preview-vid');
-  previewStream?.getTracks().forEach((t) => t.stop());
-  previewStream = null;
-  vid.srcObject = null; vid.classList.add('hidden');
-  img.src = ''; img.classList.add('hidden');
-  if (!on) {
-    $('preview-off').classList.remove('hidden');
-    $('btn-preview-off').classList.add('hidden');
-    return false;
-  }
-  previewStream = await virtualCameraStream();
-  if (previewStream) {
-    vid.srcObject = previewStream;
-    vid.classList.remove('hidden');
-  } else if (allowPhoneStream) {
-    // No virtual camera here (macOS/Windows direct mode): fall back to the phone.
-    img.src = (status?.tunnel?.baseUrl ?? 'http://127.0.0.1:8080') + '/stream.mjpeg?t=' + Date.now();
-    img.classList.remove('hidden');
-  } else {
-    return false;
-  }
-  $('preview-off').classList.add('hidden');
-  $('btn-preview-off').classList.remove('hidden');
-  return true;
-};
-$('btn-preview').onclick = () => { savePreviewChoice('on'); showPreview(true); };
-$('btn-preview-off').onclick = () => { savePreviewChoice('off'); showPreview(false); };
-
-// Turn the preview on by itself once streaming starts, but only from the
-// virtual camera: never take the phone's stream without being asked.
-let autoPreviewTried = false;
-function autoPreview() {
-  if (status?.state !== 'STREAMING') { autoPreviewTried = false; return; }
-  if (autoPreviewTried || previewStream || !previewWanted()) return;
-  autoPreviewTried = true;
-  setTimeout(() => showPreview(true, { allowPhoneStream: false }), 1500);
-}
-
-// ── polling ──────────────────────────────────────────────────────────────
-async function refresh() {
-  try {
-    status = await fetch('/api/status').then(j);
-    paintStatus();
-    autoPreview();
-    if (status.state !== 'NO_DEVICE') {
-      if (!caps) caps = await fetch('/api/capabilities').then(j).catch(() => null);
-      const s = await fetch('/api/settings').then(j).catch(() => null);
-      if (s && !s.error) { settings = s; paintSettings(); }
-    }
-    const t = await fetch('/api/telemetry').then(j).catch(() => null);
-    paintTelemetry(t?.latest);
-  } catch (e) { /* server restarting */ }
-}
-refresh();
-setInterval(refresh, 1000);
-
-// Live events pushed by the server over /api/ws (see ws.routes.ts).
-// Telemetry samples arrive every second and are already painted by polling,
-// so only state changes, device, error and degrade events go to the log.
-function connectEvents(delay = 1000) {
-  let ws;
-  try {
-    ws = new WebSocket(`ws://${location.host}/api/ws`);
-  } catch { return setTimeout(() => connectEvents(Math.min(delay * 2, 15000)), delay); }
-  ws.onopen = () => { delay = 1000; };
-  ws.onmessage = (m) => {
-    let e; try { e = JSON.parse(m.data); } catch { return; }
-    switch (e.type) {
-      case 'state': if (e.from) log(`state ${e.from} → ${e.to}`); break;
-      case 'device': log(e.connected ? `phone connected: ${e.name ?? ''} ${e.model ?? ''}`.trim() : 'phone disconnected'); break;
-      case 'error': log(`error ${e.code}: ${e.message}`); break;
-      case 'degraded': log(`degraded: ${e.reason} (${e.action})`); break;
-      case 'settings': refresh(); break;
-    }
-  };
-  ws.onclose = () => setTimeout(() => connectEvents(Math.min(delay * 2, 15000)), delay);
-}
-connectEvents();
-</script>
+<script src="./i18n.js"></script>
+<script src="./app.js"></script>
 </body>
 </html>

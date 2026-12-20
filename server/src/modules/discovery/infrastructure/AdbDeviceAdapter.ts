@@ -1,13 +1,10 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { adb } from '../../../kernel/platform/adb.js';
 import type { Device, DevicePort } from '../domain/Device.js';
-
-const run = promisify(execFile);
 
 export class AdbDeviceAdapter implements DevicePort {
   async list(): Promise<string[]> {
     try {
-      const { stdout } = await run('adb', ['devices'], { timeout: 5000 });
+      const stdout = await adb(['devices'], 5000);
       const lines = stdout.split('\n');
       const serials: string[] = [];
       let inList = false;
@@ -36,7 +33,7 @@ export class AdbDeviceAdapter implements DevicePort {
   async describe(udid: string): Promise<Device> {
     const getProp = async (prop: string, fallback: string): Promise<string> => {
       try {
-        const { stdout } = await run('adb', ['-s', udid, 'shell', 'getprop', prop], { timeout: 5000 });
+        const stdout = await adb(['-s', udid, 'shell', 'getprop', prop], 5000);
         return stdout.trim() || fallback;
       } catch {
         return fallback;

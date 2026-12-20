@@ -1,8 +1,8 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import type { Readable } from 'node:stream';
+import type { Readable, Writable } from 'node:stream';
 
-/** stdio is ['ignore','pipe','pipe']: no stdin, both outputs piped. */
-type PipedChild = ChildProcessByStdio<null, Readable, Readable>;
+/** Both outputs piped; stdin only when asked for. */
+type PipedChild = ChildProcessByStdio<Writable | null, Readable, Readable>;
 import { createInterface } from 'node:readline';
 import type { Logger } from '../logging/logger.js';
 import { RestartPolicy, type RestartPolicyOptions } from './RestartPolicy.js';
@@ -19,6 +19,13 @@ export interface ManagedProcessOptions {
   terminateGraceMs?: number;
   env?: NodeJS.ProcessEnv;
   onStdoutLine?: (line: string) => void;
+  /** Raw stdout (video frames). Replaces onStdoutLine. */
+  onStdoutData?: (chunk: Buffer) => void;
+  /**
+   * Keep the child's stdin open and close it to ask for a clean exit. Windows
+   * has no SIGTERM: there kill() ends a process on the spot.
+   */
+  stopByStdin?: boolean;
   onStderrLine?: (line: string) => void;
   /** Called when the policy gives up. The caller escalates. */
   onGaveUp?: (reason: string) => void;
@@ -80,14 +87,21 @@ export class ManagedProcess {
 
     const child = spawn(command, args, {
       env: env ?? process.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+      stdio: [this.#opts.stopByStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    }) as PipedChild;
     this.#child = child;
+    child.stdin?.on('error', () => {}); // the child may be gone already
 
-    createInterface({ input: child.stdout }).on('line', (line) => {
-      this.#log.debug({ stream: 'stdout' }, line);
-      this.#opts.onStdoutLine?.(line);
-    });
+    const { onStdoutData } = this.#opts;
+    if (onStdoutData) {
+      child.stdout.on('data', (chunk: Buffer) => { if (this.#child === child) onStdoutData(chunk); });
+    } else {
+      createInterface({ input: child.stdout }).on('line', (line) => {
+        this.#log.debug({ stream: 'stdout' }, line);
+        this.#opts.onStdoutLine?.(line);
+      });
+    }
     let stderrBuf = '';
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (chunk: string) => {
@@ -116,9 +130,11 @@ export class ManagedProcess {
 
     child.on('error', (err) => {
       this.#log.error({ err }, 'spawn error');
+      // A program that does not exist never emits 'exit'.
+      if (child.pid === undefined && this.#child === child) onEnd(null, null);
     });
 
-    child.on('exit', (code, signal) => {
+    const onEnd = (code: number | null, signal: NodeJS.Signals | null) => {
       this.#clearHealthyTimer();
       this.#child = null;
 
@@ -150,7 +166,8 @@ export class ManagedProcess {
         this.#restartTimer = null;
         if (this.#wantRunning) this.#spawn();
       }, decision.delayMs);
-    });
+    };
+    child.on('exit', onEnd);
   }
 
   /**
@@ -184,7 +201,8 @@ export class ManagedProcess {
         resolve();
       });
 
-      child.kill('SIGTERM');
+      if (child.stdin) child.stdin.end();
+      else child.kill('SIGTERM');
     });
 
     this.#child = null;

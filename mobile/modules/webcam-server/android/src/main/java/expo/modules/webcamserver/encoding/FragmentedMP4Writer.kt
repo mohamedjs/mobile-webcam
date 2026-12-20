@@ -2,21 +2,20 @@ package expo.modules.webcamserver.encoding
 
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.os.Bundle
 import android.view.Surface
-import expo.modules.webcamserver.support.AudioSettings
 import expo.modules.webcamserver.support.Log
 import expo.modules.webcamserver.support.Telemetry
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 
 interface FragmentedMP4WriterDelegate {
-  fun onSegmentProduced(writer: FragmentedMP4Writer, data: ByteArray, isInitializationSegment: Boolean)
+  fun onSegmentProduced(writer: FragmentedMP4Writer, data: ByteArray, isInitializationSegment: Boolean, isKey: Boolean)
   fun onWriterFailed(writer: FragmentedMP4Writer, error: Exception)
 }
 
 /**
- * H.264 MediaCodec encoder -> fragmented MP4 (video only; audio is not
- * implemented on Android and any audio settings are ignored).
+ * H.264 MediaCodec encoder -> video-only fragmented MP4.
  *
  * Every start() creates a new [EncodeSession] with its own drain thread. A
  * drain loop only ever looks at its own session's `active` flag, so a loop
@@ -61,19 +60,19 @@ class FragmentedMP4Writer {
     var lastDuration90k = 0
   }
 
-  @Suppress("UNUSED_PARAMETER")
   fun start(
     width: Int,
     height: Int,
     fps: Int,
     bitrate: Int,
-    audioSettings: AudioSettings? = null
+    /** The camera may deliver more than `fps`; let the encoder skip the rest. */
+    limitFps: Boolean = false
   ): Surface {
     stop()
     var codec: MediaCodec? = null
     var surface: Surface? = null
     try {
-      val format = EncoderSettings.videoFormat(width, height, fps, bitrate)
+      val format = EncoderSettings.videoFormat(width, height, fps, bitrate, limitFps)
       val c = MediaCodec.createEncoderByType(EncoderSettings.MIME_VIDEO)
       codec = c
       c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -127,6 +126,19 @@ class FragmentedMP4Writer {
     try { es.surface.release() } catch (_: Exception) {}
   }
 
+  /** Ask for a frame a client can start decoding from. */
+  fun requestKeyFrame() {
+    synchronized(lock) {
+      val es = session ?: return
+      if (!es.active) return
+      try {
+        es.codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+      } catch (e: Exception) {
+        Log.debug("keyframe request refused: ${e.message}") // the next one comes within a second
+      }
+    }
+  }
+
   // MARK: - Drain loop
 
   private fun drainLoop(es: EncodeSession) {
@@ -167,7 +179,7 @@ class FragmentedMP4Writer {
       } catch (e: Exception) {
         if (!es.active) break
         // The codec is broken (not just stopped by us): report and exit; never spin.
-        Log.error("encoder drain failed: ${e.message}")
+        Log.error("encoder drain failed: $e\n${android.util.Log.getStackTraceString(e)}")
         es.active = false
         delegate?.onWriterFailed(this, e)
         break
@@ -218,7 +230,7 @@ class FragmentedMP4Writer {
     val initSeg = Mp4BoxBuilder.buildInitSegment(es.width, es.height, sps, pps)
     es.initSent = true
     initializationSegment = initSeg
-    delegate?.onSegmentProduced(this, initSeg, isInitializationSegment = true)
+    delegate?.onSegmentProduced(this, initSeg, isInitializationSegment = true, isKey = false)
   }
 
   // MARK: - Samples
@@ -289,7 +301,7 @@ class FragmentedMP4Writer {
       data = avcc
     )
     Telemetry.shared.recordFrame(segment.size)
-    delegate?.onSegmentProduced(this, segment, isInitializationSegment = false)
+    delegate?.onSegmentProduced(this, segment, isInitializationSegment = false, isKey = isKey)
   }
 
   companion object {
