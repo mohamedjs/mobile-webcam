@@ -20,7 +20,7 @@ Certificates, Identifiers & Profiles:
 - [ ] appleid.apple.com: an **app-specific password** for notarization, or an App Store Connect API key.
 
 ### 2. Build on the Mac
-Needs Xcode (or its command line tools with `notarytool`), Node 22 and `brew install nasm`. In the same Terminal window, fill in your own values; never commit them:
+Needs Xcode (or its command line tools with `notarytool`). `scripts/setup-mac.sh` checks/installs `node@22` and `nasm` via Homebrew automatically. In the same Terminal window, fill in your own values; never commit them:
 
 ```bash
 export APPLE_TEAM_ID="XXXXXXXXXX"
@@ -31,10 +31,10 @@ export APPLE_APP_SPECIFIC_PASSWORD="xxxx-xxxx-xxxx-xxxx"
 ```
 
 ```bash
-desktop/scripts/mac-sign-and-notarize.sh
+./scripts/setup-mac.sh
 ```
 
-It builds the server, the extension (`macos/build.sh`), ffmpeg and the DMG, signs, notarizes, and checks with `codesign` and `spctl`. If you got a profile for the extension, also set `WEBCAMO_MAC_EXTENSION_PROFILE` to its path first.
+When those `APPLE_*` variables are set, `scripts/setup-mac.sh` calls `desktop/scripts/mac-sign-and-notarize.sh`, which builds the server, the extension (`macos/build.sh`), ffmpeg, adb, and the DMG, signs, notarizes, and checks with `codesign` and `spctl`. (Without `APPLE_*` variables, `./scripts/setup-mac.sh` builds an unsigned local DMG for testing only — the camera extension will not load in other apps.) If you got a profile for the extension, also set `WEBCAMO_MAC_EXTENSION_PROFILE` to its path first.
 
 If macOS answers "Missing entitlement" or "invalid signature" although everything is signed, look at App Groups first: Apple's sample gives the group (`<team>.com.webcamo.desktop`) to the app as well, here only the extension has it.
 
