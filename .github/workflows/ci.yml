@@ -185,7 +185,10 @@ jobs:
     uses: ./.github/workflows/tools.yml
 
   electron-app:
-    needs: tools
+    # Run after mac-camera so the two macOS desktop jobs do not compete for
+    # hosted macOS runner capacity at the same time.
+    needs: [tools, mac-camera]
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -194,6 +197,7 @@ jobs:
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       WEBCAMO_REQUIRE_TOOLS: '1'
+      WEBCAMO_REQUIRE_MAC_EXTENSION: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -217,6 +221,10 @@ jobs:
           npm ci
           npm run build
 
+      - name: Build the macOS camera extension
+        if: runner.os == 'macOS'
+        run: macos/build.sh
+
       - name: Install the desktop app
         working-directory: desktop
         run: npm ci
@@ -227,7 +235,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: webcamo-desktop-${{ matrix.os }}
+          name: ${{ runner.os == 'macOS' && 'webcamo-macos-unsigned' || format('webcamo-desktop-{0}', matrix.os) }}
           if-no-files-found: error
           path: |
             desktop/release/*.AppImage
@@ -238,7 +246,7 @@ jobs:
   # The camera extension's own code against the desktop's frames, and the whole
   # unsigned app started on a Mac with an iPhone "plugged in".
   mac-camera:
-    runs-on: macos-latest
+    runs-on: macos-15
     needs: tools
     timeout-minutes: 30
     env:
